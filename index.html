@@ -4347,7 +4347,7 @@ function openSettings() {
   sheet = { col: 'settings' };
   $('#layer').innerHTML = `<div class="scrim" data-scrim><form class="sheet" data-form="settings" role="dialog" aria-modal="true" aria-label="Ajustes">
     <div class="sh"><h2>Ajustes</h2><button type="button" class="iconbtn" data-act="close" aria-label="Fechar">${ic('x')}</button></div>
-    ${S.mode === 'remote' ? `<div class="card section" style="gap:8px"><b>Seu plano</b><span class="sub">${ADMIN ? 'Veja a tela do Pro e os links do Asaas.' : isPro() ? `Você é Pro${PLAN && PLAN.until ? ` até ${String(PLAN.until).slice(0, 10).split('-').reverse().join('/')}` : ''} ✨` : 'Você está no plano Grátis.'}</span><div class="row-btns"><button type="button" class="btn sm ghost" data-pro="">${ADMIN ? 'Abrir tela do Pro' : isPro() ? 'Ver o que tem no Pro' : 'Conhecer o Pro'}</button></div></div>` : ''}
+    ${S.mode === 'remote' ? `<div class="card section" style="gap:8px"><b>Seu plano</b><span class="sub">${ADMIN ? 'Veja a tela do Pro e os links do Asaas.' : isPro() ? `Você é Pro${PLAN && PLAN.until ? ` até ${String(PLAN.until).slice(0, 10).split('-').reverse().join('/')}` : ''} ✨` : 'Você está no plano Grátis.'}</span><div class="row-btns"><button type="button" class="btn sm ghost" data-pro="">${ADMIN ? 'Abrir tela do Pro' : isPro() ? 'Ver o que tem no Pro' : 'Conhecer o Pro'}</button>${!ADMIN && isPro() && PLAN && PLAN.until ? '<button type="button" class="btn sm ghost" data-paycancel="">Cancelar assinatura</button>' : ''}</div></div>` : ''}
     ${manOk() ? `<div class="set-row card section" style="gap:8px"><span><b>Guia da Fundadora 📖</b><small>Tudo sobre o CriaHub, em 8 aulas rápidas</small></span><button type="button" class="btn sm" data-act="manual">Abrir</button></div>` : ''}
     ${AFF ? `<div class="set-row card section" style="gap:8px"><span><b>Painel de afiliada 💸</b><small>Seu link, suas indicadas e quanto você tem a receber</small></span><button type="button" class="btn sm" data-act="aff">Abrir</button></div>` : ''}
     <details class="set-g"><summary><span class="set-i">👤</span><span><b>Perfil</b><small>Nome, @, WhatsApp e aniversário</small></span></summary><div class="set-b">
@@ -5054,9 +5054,11 @@ function payButtons() {
     const row = (lbl, sub, pix, other, otherLbl) => `<div class="pay-row"><div><b>${lbl}</b><span class="sub">${sub}</span></div><div class="pay-btns">${pix ? `<a class="btn sm" href="${esc(pix.url)}" target="_blank" rel="noopener">Pix</a>` : ''}<a class="btn sm ${pix ? 'ghost' : ''}" href="${esc(other.url)}" target="_blank" rel="noopener">${otherLbl}</a></div></div>`;
     box = `<div class="pay-box">${row('Mensal · ' + brl(m.value), (mp ? 'no Pix, você paga a cada mês · no cartão, renova sozinho' : 'renova todo mês, cancela quando quiser'), mp, m, 'Cartão ou boleto')}${row('Anual · ' + brl(a.value), 'Pix à vista ou até 12x no cartão', ap, a, 'Cartão em até 12x')}</div>`;
   }
+  const brl2 = v => 'R$ ' + Number(v).toFixed(2).replace('.', ',');
+  const terms = open && m && a ? `<div class="pay-terms"><b>Antes de pagar, confira:</b><ul><li><b>Mensal (${brl2(m.value)}/mês):</b> no cartão, a cobrança se renova sozinha todo mês; no Pix e no boleto, a cobrança chega pra você a cada mês.</li><li><b>Anual (${brl2(a.value)}):</b> vale 12 meses, à vista no Pix ou em até 12x no cartão, e não se renova sozinho.</li><li><b>Cancele quando quiser</b>, sem multa, em Ajustes › Seu plano › Cancelar assinatura. O Pro continua até o fim do período já pago.</li><li><b>7 dias de arrependimento:</b> na primeira assinatura, desistiu em até 7 dias, recebe o dinheiro de volta.</li></ul><span>Ao assinar, você concorda com os <a href="/termos/" target="_blank" rel="noopener">Termos de uso</a> e a <a href="/privacidade/" target="_blank" rel="noopener">Política de privacidade</a>.</span></div>` : '';
   const note = open && m && a ? `<div class="sub" style="text-align:left">Na hora de pagar, use o mesmo e-mail da sua conta${PAY.email ? `: <b>${esc(PAY.email)}</b>` : ''}. Assim que o pagamento cair, o Pro libera sozinho. <button type="button" class="link" data-act="paycheck">Já paguei</button></div>` : '';
   const adm = ADMIN ? `<div class="sub" style="text-align:left">Fundadora: <button type="button" class="link" data-act="paysetup">${m ? 'Atualizar' : 'Criar'} links no Asaas</button> <span id="paymsg"></span></div>` : '';
-  return { btns: h, box, note, adm, fund };
+  return { btns: h, box: terms + box, note, adm, fund };
 }
 async function paySetup() {
   const sb = window.criahubSupabase, msg = $('#paymsg'); if (!sb) return;
@@ -5102,6 +5104,11 @@ async function planLoad() {
 .pro-price{border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:4px}
 .pro-price b{font-family:var(--display);font-size:24px}
 .pay-box{display:grid;gap:10px;width:100%}
+.pay-terms{border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:13px;line-height:1.5;text-align:left;display:grid;gap:6px}
+.pay-terms ul{margin:0;padding-left:18px;display:grid;gap:4px;list-style:disc}
+.pay-terms ul li{display:list-item}
+.pay-terms ul li::before{content:none}
+.pay-terms a{color:inherit;text-decoration:underline}
 .set-g{border:1px solid var(--line);border-radius:16px;background:var(--card,transparent)}
 .set-g>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer}
 .set-g>summary::-webkit-details-marker{display:none}
@@ -5153,6 +5160,38 @@ ADMIN_P.then(planLoad);
 document.addEventListener('click', e => {
   const t = e.target.closest && e.target.closest('[data-act="paysetup"],[data-act="paycheck"]'); if (!t) return;
   e.stopImmediatePropagation(); e.preventDefault(); if (t.dataset.act === 'paysetup') paySetup(); else payCheck();
+}, true);
+/* cancelar a assinatura pelo app (mesmo canal da compra, como pede a lei): para as cobranças no Asaas; o Pro segue até o fim do período pago */
+function openPayCancel() {
+  const until = PLAN && PLAN.until ? String(PLAN.until).slice(0, 10).split('-').reverse().join('/') : '';
+  sheet = { col: 'paycancel' };
+  $('#layer').innerHTML = `<div class="scrim" data-scrim><div class="sheet" role="dialog" aria-modal="true" aria-label="Cancelar assinatura">
+    <div class="sh"><h2>Cancelar assinatura</h2><button type="button" class="iconbtn" data-act="close" aria-label="Fechar">${ic('x')}</button></div>
+    <div class="sub">As próximas cobranças param na hora, sem multa. ${until ? `Você continua com o Pro até <b>${until}</b>, ` : 'Você continua com o Pro até o fim do período já pago, '}e depois a conta volta pro Grátis. Nada do que você cadastrou é apagado.</div>
+    <div class="sub">Fez a primeira assinatura há menos de 7 dias e quer o dinheiro de volta? Depois de cancelar, <a href="mailto:criahubb@gmail.com?subject=Reembolso%20(arrependimento)%20CriaHub%20Pro" style="color:inherit;text-decoration:underline">escreva pra criahubb@gmail.com</a> pedindo o reembolso.</div>
+    <div class="sub" id="pcmsg"></div>
+    <div class="foot"><div class="r"><button type="button" class="btn ghost" data-act="close">Voltar</button><button type="button" class="btn danger" data-paycancel-go="">Cancelar assinatura</button></div></div>
+  </div></div>`;
+}
+async function payCancelGo(btn) {
+  const sb = window.criahubSupabase, msg = $('#pcmsg'); if (!sb) return;
+  btn.disabled = true; if (msg) msg.textContent = 'Cancelando…';
+  try {
+    const { data: s } = await sb.auth.getSession(), tok = s && s.session && s.session.access_token;
+    const cfg = window.CRIAHUB_CONFIG || {};
+    const r = await fetch((cfg.url || '') + '/functions/v1/pagamento', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, apikey: cfg.key || '', 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'cancel' }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.error || ('erro ' + r.status));
+    closeForm(); toast(j.cancelled ? 'Assinatura cancelada. O Pro segue até o fim do período pago.' : 'Não havia cobrança automática ativa. O Pro segue até o fim do período pago.');
+  } catch (e) {
+    btn.disabled = false;
+    const m2 = $('#pcmsg'); if (m2) m2.innerHTML = `Não consegui cancelar agora (${esc(String(e.message || e))}). Tente de novo ou escreva pra <a href="mailto:criahubb@gmail.com?subject=Cancelar%20CriaHub%20Pro" style="color:inherit;text-decoration:underline">criahubb@gmail.com</a>.`;
+  }
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('[data-paycancel],[data-paycancel-go]'); if (!a) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  if (a.hasAttribute('data-paycancel-go')) payCancelGo(a); else { if (sheet) closeForm(); openPayCancel(); }
 }, true);
 /* ================= Início = painel da creator: o que está pendente, com bolinha ================= */
 function homePend() {

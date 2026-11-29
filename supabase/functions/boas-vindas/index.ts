@@ -35,6 +35,35 @@ const GROUP_URL = env('GROUP_URL');
 const esc = (s: string) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const firstName = (n: string) => (String(n || '').trim().split(/\s+/)[0] || 'cria').slice(0, 40);
 
+/* ---- descadastro e identificação (LGPD) ----
+   Todo e-mail sai com a identificação do CriaHub. Os de novidade, lista e recados levam também o link "parar de receber",
+   assinado com HMAC (WAITLIST_HOOK_SECRET), que grava o e-mail em public.email_optout (rode supabase/email-optout.sql). */
+const IDENT = 'CriaHub · Naomi Cristina (MEI) · CNPJ 46.480.904/0001-62 · Brasília/DF · criahubb@gmail.com';
+async function unsubToken(email: string) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(env('WAITLIST_HOOK_SECRET') || 'x'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(email.trim().toLowerCase())));
+  return Array.from(sig.slice(0, 16)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function unsubUrl(email: string) {
+  return `${env('SUPABASE_URL')}/functions/v1/boas-vindas?sair=${encodeURIComponent(email.trim().toLowerCase())}&t=${await unsubToken(email)}`;
+}
+async function optedOut(email: string) {
+  const { data } = await sb.from('email_optout').select('email').eq('email', email.trim().toLowerCase()).maybeSingle();
+  return !!data;
+}
+/* põe o rodapé legal: identificação sempre; link de sair só nos e-mails que não são de serviço */
+async function withFooter(mail: { subject: string; html: string; text: string }, email: string, marketing: boolean) {
+  const url = marketing ? await unsubUrl(email) : '';
+  const foot = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:6px 16px 28px;font:400 12px/1.6 Arial,Helvetica,sans-serif;color:#7A4A53">${esc(IDENT)}${marketing ? `<br>Não quer mais receber estes e-mails? <a href="${url}" style="color:#420725;text-decoration:underline">Clique aqui pra parar de receber</a>.` : ''}<br><a href="https://criahub.app.br/privacidade/" style="color:#7A4A53">Política de privacidade</a></td></tr></table>`;
+  const html = mail.html.replace(/<\/body>\s*<\/html>\s*$/, `${foot}</body></html>`);
+  const text = mail.text + `\n\n--\n${IDENT}` + (marketing ? `\nPra parar de receber estes e-mails: ${url}` : '');
+  return { ...mail, html, text, unsub: url };
+}
+function unsubPage(ok: boolean) {
+  const msg = ok ? 'Pronto! Você não vai mais receber e-mails de novidades do CriaHub. Os avisos importantes da sua conta (como pagamento e senha) continuam chegando.' : 'Esse link não é válido. Se quiser parar de receber, responda qualquer e-mail nosso com "sair" ou escreva pra criahubb@gmail.com.';
+  return new Response(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CriaHub · e-mails</title></head><body style="margin:0;background:#F6EEE8;font:400 17px/1.6 Arial,Helvetica,sans-serif;color:#2A1218"><div style="max-width:520px;margin:12vh auto;padding:32px;background:#fff;border-radius:24px"><div style="font:700 34px/1 Arial,Helvetica,sans-serif;letter-spacing:-1.2px;margin-bottom:20px"><span style="color:#C2185B">cria</span><span style="color:#420725">hub</span></div><p>${msg}</p><p style="font-size:13px;color:#7A4A53">${esc(IDENT)}</p></div></body></html>`, { status: ok ? 200 : 400, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+}
+
 export function welcomeEmail(row: { name: string; pain?: string | null }) {
   const nome = esc(firstName(row.name));
   const pain = row.pain ? esc(String(row.pain).trim().slice(0, 280)) : '';
@@ -89,7 +118,7 @@ export function welcomeEmail(row: { name: string; pain?: string | null }) {
     <p style="margin:22px 0 0;font:400 16px/1.5 Arial,Helvetica,sans-serif;color:#2A1218">Com carinho,<br><b>Naomi</b><br><span style="color:#7A4A53">Fundadora do CriaHub</span></p>
   </td></tr>
   <tr><td style="background:#420725;padding:22px 32px;font:italic 700 18px/1.3 Georgia,'Times New Roman',serif;color:#F2C9CF">quem cria, se organiza.
-    <div style="font:400 12px/1.5 Arial,Helvetica,sans-serif;color:#E3C9CE;font-style:normal;margin-top:8px">Você recebeu este e-mail porque entrou na lista de espera em criahub.app.br/lista. Pra sair, responda com "sair".</div>
+    <div style="font:400 12px/1.5 Arial,Helvetica,sans-serif;color:#E3C9CE;font-style:normal;margin-top:8px">Você recebeu este e-mail porque entrou na lista de espera em criahub.app.br/lista. Pra sair, use o link no fim deste e-mail.</div>
   </td></tr>
 </table>
 </td></tr></table>
@@ -137,10 +166,11 @@ export function proEmail(row: { name: string; until?: string | null }) {
   return { subject, html, text };
 }
 
-async function sendMail(to: string, mail: { subject: string; html: string; text: string }) {
+async function sendMail(to: string, raw: { subject: string; html: string; text: string }, marketing = false) {
+  const mail = await withFooter(raw, to, marketing);
   if (GPASS) {
     const smtp = nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: { user: GMAIL, pass: GPASS } });
-    await smtp.sendMail({ from: { name: NAME, address: GMAIL }, to, replyTo: REPLY_TO, subject: mail.subject, html: mail.html, text: mail.text });
+    await smtp.sendMail({ from: { name: NAME, address: GMAIL }, to, replyTo: REPLY_TO, subject: mail.subject, html: mail.html, text: mail.text, ...(mail.unsub ? { list: { unsubscribe: { url: mail.unsub, comment: 'Parar de receber' } } } : {}) });
     return;
   }
   const key = env('RESEND_API_KEY');
@@ -148,7 +178,7 @@ async function sendMail(to: string, mail: { subject: string; html: string; text:
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: env('MAIL_FROM') || `${NAME} <oi@criahub.app.br>`, to: [to], reply_to: REPLY_TO, subject: mail.subject, html: mail.html, text: mail.text }),
+    body: JSON.stringify({ from: env('MAIL_FROM') || `${NAME} <oi@criahub.app.br>`, to: [to], reply_to: REPLY_TO, subject: mail.subject, html: mail.html, text: mail.text, ...(mail.unsub ? { headers: { 'List-Unsubscribe': `<${mail.unsub}>` } } : {}) }),
   });
   if (!r.ok) throw new Error(`resend: ${r.status} ${await r.text()}`);
 }
@@ -197,7 +227,9 @@ export function momentEmail(kind: string, name: string, ref = '') {
 async function sendMoment(b: { user_id?: string; email?: string; name?: string; moment?: string; ref?: string }) {
   if (!b.user_id || !b.email || !b.moment) return new Response('faltou user_id/email/moment', { status: 400 });
   const mail = momentEmail(b.moment, b.name || '', String(b.ref || '')); if (!mail) return new Response('momento sem modelo', { status: 400 });
-  try { await sendMail(b.email, mail); }
+  const mkt = !String(b.moment).startsWith('pro_');
+  if (mkt && await optedOut(b.email)) { await sb.rpc('moments_auto_done', { p_user: b.user_id, p_kind: b.moment, p_ref: String(b.ref || '') }); return new Response('pediu pra não receber'); }
+  try { await sendMail(b.email, mail, mkt); }
   catch (e) { return new Response(`e-mail: ${(e as Error).message}`, { status: 502 }); }
   await sb.rpc('moments_auto_done', { p_user: b.user_id, p_kind: b.moment, p_ref: String(b.ref || '') });
   return new Response('enviado');
@@ -243,7 +275,8 @@ export function newsEmail(key: string, name: string) {
 async function sendNews(b: { user_id?: string; email?: string; name?: string; news?: string }) {
   if (!b.user_id || !b.email || !b.news) return new Response('faltou user_id/email/news', { status: 400 });
   const mail = newsEmail(b.news, b.name || ''); if (!mail) return new Response('novidade sem modelo', { status: 400 });
-  try { await sendMail(b.email, mail); }
+  if (await optedOut(b.email)) return new Response('pediu pra não receber');
+  try { await sendMail(b.email, mail, true); }
   catch (e) { return new Response(`e-mail: ${(e as Error).message}`, { status: 502 }); }
   return new Response('enviado');
 }
@@ -278,13 +311,21 @@ async function sendNote(req: Request, b: { user_id?: string; subject?: string; t
   if (!b.user_id || !text) return out('faltou a creator ou o texto', 400);
   const { data: u, error } = await sb.auth.admin.getUserById(b.user_id);
   if (error || !u?.user?.email) return out('não achei o e-mail dessa creator', 404);
-  try { await sendMail(u.user.email, noteEmail(subject, text)); }
+  if (await optedOut(u.user.email)) return out('essa creator pediu pra não receber e-mails', 409);
+  try { await sendMail(u.user.email, noteEmail(subject, text), true); }
   catch (e) { return out(`e-mail: ${(e as Error).message}`, 502); }
   return out('enviado');
 }
 
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method === 'GET') {
+    const u = new URL(req.url), e = (u.searchParams.get('sair') || '').trim().toLowerCase(), t = u.searchParams.get('t') || '';
+    if (!e) return new Response('ok');
+    const ok = !!env('WAITLIST_HOOK_SECRET') && t === await unsubToken(e);
+    if (ok) await sb.from('email_optout').upsert({ email: e, at: new Date().toISOString() });
+    return unsubPage(ok);
+  }
   if (req.method !== 'POST') return new Response('ok');
   if (!req.headers.get('x-hook-secret')) {
     const b = await req.json().catch(() => ({}));
@@ -304,24 +345,9 @@ Deno.serve(async req => {
   if (error || !row) return new Response('não achei', { status: 404 });
   if (row.welcomed_at) return new Response('já enviado');
 
-  const mail = welcomeEmail(row);
-  try {
-    if (GPASS) {
-      const smtp = nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: { user: GMAIL, pass: GPASS } });
-      await smtp.sendMail({ from: { name: NAME, address: GMAIL }, to: row.email, replyTo: REPLY_TO, subject: mail.subject, html: mail.html, text: mail.text });
-    } else {
-      const key = env('RESEND_API_KEY');
-      if (!key) return new Response('falta GMAIL_APP_PASSWORD (ou RESEND_API_KEY)', { status: 500 });
-      const r = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: env('MAIL_FROM') || `${NAME} <oi@criahub.app.br>`, to: [row.email], reply_to: REPLY_TO, subject: mail.subject, html: mail.html, text: mail.text }),
-      });
-      if (!r.ok) return new Response(`resend: ${r.status} ${await r.text()}`, { status: 502 });
-    }
-  } catch (e) {
-    return new Response(`gmail: ${(e as Error).message}`, { status: 502 });
-  }
+  if (await optedOut(row.email)) { await sb.from('waitlist').update({ welcomed_at: new Date().toISOString() }).eq('id', id); return new Response('pediu pra não receber'); }
+  try { await sendMail(row.email, welcomeEmail(row), true); }
+  catch (e) { return new Response(`e-mail: ${(e as Error).message}`, { status: 502 }); }
 
   await sb.from('waitlist').update({ welcomed_at: new Date().toISOString() }).eq('id', id);
   return new Response('enviado');

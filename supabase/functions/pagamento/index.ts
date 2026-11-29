@@ -12,7 +12,9 @@
    4. Na função pagamento › Details: desligue "Verify JWT with legacy secret" (o Asaas não manda login) › Save
    5. No Asaas › Integrações › Webhooks › Criar: URL = <SUPABASE_URL>/functions/v1/pagamento,
       eventos de cobrança (PAYMENT_CONFIRMED e PAYMENT_RECEIVED), fila sincronizada ligada.
-   6. No app, como fundadora: tela do Pro › "Criar links no Asaas". */
+   6. No app, como fundadora: tela do Pro › "Criar links no Asaas".
+   • POST {action:'cancel'} com o login da creator → cancela no Asaas as assinaturas mensais ativas do e-mail dela
+     (as cobranças futuras param; o Pro continua até o fim do período já pago) e registra em public.pay_cancels. */
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
@@ -70,6 +72,25 @@ async function setup(req: Request) {
   return json({ ok: true, links: out });
 }
 
+async function cancel(req: Request) {
+  const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  const { data: u } = await sb.auth.getUser(token);
+  const email = String(u?.user?.email || '').trim().toLowerCase();
+  if (!email) return json({ error: 'entre na sua conta' }, 401);
+  if (!KEY) return json({ error: 'pagamento indisponível no momento' }, 400);
+  const custs = await asaas('/customers?limit=100&email=' + encodeURIComponent(email)).catch(() => ({ data: [] }));
+  let n = 0;
+  for (const c of (custs.data || [])) {
+    const subs = await asaas('/subscriptions?limit=100&status=ACTIVE&customer=' + encodeURIComponent(c.id)).catch(() => ({ data: [] }));
+    for (const sub of (subs.data || [])) {
+      await asaas('/subscriptions/' + encodeURIComponent(sub.id), { method: 'DELETE' });
+      n++;
+    }
+  }
+  await sb.from('pay_cancels').insert({ user_id: u!.user!.id, email, subs: n }).then(() => {}, () => {});
+  return json({ ok: true, cancelled: n });
+}
+
 async function webhook(evt: any) {
   const type = String(evt?.event || '');
   if (!/^PAYMENT_(CONFIRMED|RECEIVED)$/.test(type) || !evt?.payment?.id) return json({ ok: true, ignored: type });
@@ -105,6 +126,7 @@ Deno.serve(async req => {
   let body: any; try { body = await req.json(); } catch { return json({ error: 'json inválido' }, 400); }
   try {
     if (body?.action === 'setup') return await setup(req);
+    if (body?.action === 'cancel') return await cancel(req);
     if (body?.event) return await webhook(body);
     return json({ error: 'ação desconhecida' }, 400);
   } catch (e) {
