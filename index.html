@@ -4292,7 +4292,9 @@ async function submitEntity(form) {
     obj.stage = Number(obj.stage) || 0; const mk = obj.mkpay; delete obj.mkpay;
     closeForm(); await put(col, obj);
     const b = S.data.brands.find(x => x.id === obj.brandId);
-    if (!prev && mk && b && ctypeOf(b) === 'avulso' && +b.value > 0) { await put('payments', { id: newId(), brandId: b.id, desc: `${b.name}: ${obj.title}`, amount: +b.value, currency: b.currency || 'BRL', due: obj.due || today(), paid: false, created: new Date().toISOString() }); toast('Entrega salva e cobrança criada'); }
+    const lp = !prev && mk && b && ctypeOf(b) === 'avulso' && S.data.payments.find(p => p.leadId && p.brandId === b.id && !p.deliveryId);
+    if (lp) { await put('payments', { ...lp, deliveryId: obj.id, desc: `${b.name}: ${obj.title}`, ...(lp.paid ? {} : { due: obj.due || lp.due }) }); toast('Entrega salva e ligada à cobrança do fechamento'); }
+    else if (!prev && mk && b && ctypeOf(b) === 'avulso' && +b.value > 0) { await put('payments', { id: newId(), brandId: b.id, desc: `${b.name}: ${obj.title}`, amount: +b.value, currency: b.currency || 'BRL', due: obj.due || today(), paid: false, created: new Date().toISOString() }); toast('Entrega salva e cobrança criada'); }
     else toast('Salvo');
     return;
   }
@@ -4325,13 +4327,25 @@ async function renew(id) {
   if (+b.value > 0) await put('payments', { id: newId(), brandId: b.id, desc: ct === 'ciclo' ? `${b.name}: ciclo ${fmtD(start)} a ${fmtD(end)}` : `${b.name}: novo pacote de ${+b.videos || 0} vídeos`, amount: +b.value, currency: b.currency || 'BRL', due: end || start, paid: false, created: new Date().toISOString(), ...(b.example ? { example: true } : {}) });
   toast(ct === 'ciclo' ? `Ciclo renovado até ${fmtD(end)}` : 'Novo pacote aberto');
 }
+/* lançamento automático: a proposta que fechou entra em Finanças como "a receber" (uma vez só por prospecção).
+   Ciclo novo vence no fim do ciclo; o resto, em 30 dias. Na marca de vídeo avulso, a 1ª entrega usa essa cobrança. */
+async function leadPay(l, b, cyc) {
+  const amount = +l.value || 0;
+  if (amount <= 0 || S.data.payments.some(p => p.leadId === l.id)) return false;
+  const name = b ? b.name : l.name;
+  await put('payments', { id: newId(), brandId: b ? b.id : '', leadId: l.id, desc: cyc ? `${name}: ciclo ${fmtD(cyc.start)} a ${fmtD(cyc.end)}` : `${name}: proposta fechada`, amount, currency: l.currency || 'BRL', due: cyc ? cyc.end : addDays(today(), 30), paid: false, created: new Date().toISOString(), ...(l.example ? { example: true } : {}) });
+  return true;
+}
 async function convertLead(l) {
   const ex = l.brandId && S.data.brands.find(b => b.id === l.brandId);
-  if (ex) { await put('brands', { ...ex, status: 'ativo' }); toast(`${ex.name} voltou a ser cliente!`); if (!l.example) celebSource(ex.name); return; }
+  if (ex) { await put('brands', { ...ex, status: 'ativo' }); const pd = await leadPay(l, ex); toast(`${ex.name} voltou a ser cliente!${pd ? ' Cobrança lançada em Finanças.' : ''}`); if (!l.example) celebSource(ex.name); return; }
   const front = leadFront(l);
-  if (brandCapHit()) { openPro('marcas'); return; }
-  await put('brands', { id: newId(), name: l.name, contact: l.contact || '', front, status: 'ativo', ctype: defaultCtype(front), cycle: 30, start: today(), end: '', videos: '', value: l.value || '', currency: l.currency || 'BRL', notes: l.notes || '', created: new Date().toISOString(), ...(l.example ? { example: true } : {}) });
-  toast(`${l.name} virou cliente! Complete os dados em Clientes.`);
+  if (brandCapHit()) { await leadPay(l, null); openPro('marcas'); return; }
+  const ctype = defaultCtype(front), start = today(), end = ctype === 'ciclo' ? addDays(start, 29) : '';
+  const b = { id: newId(), name: l.name, contact: l.contact || '', front, status: 'ativo', ctype, cycle: 30, start, end, videos: '', value: l.value || '', currency: l.currency || 'BRL', notes: l.notes || '', created: new Date().toISOString(), ...(l.example ? { example: true } : {}) };
+  await put('brands', b);
+  const pd = await leadPay(l, b, ctype === 'ciclo' ? { start, end } : null);
+  toast(`${l.name} virou cliente!${pd ? ' Cobrança lançada em Finanças.' : ''} Complete os dados em Clientes.`);
   if (!l.example) celebSource(l.name);
 }
 async function advanceLead(id) {
