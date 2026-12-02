@@ -4024,7 +4024,10 @@ function retroSoft(s) {
   const [word, emo, sub] = retroSoftTone(s), mn = periodName(s);
   return [c => {
     rBase(c, 1); rEyebrow(c, isYear(s) ? 'MEU ANO DE CRIA' : 'MEU MÊS DE CRIA', 680);
-    const yTop = rText(c, `${mn.charAt(0).toUpperCase() + mn.slice(1)} foi de`, 90, 850, `800 130px ${RFD}`, '#fff', { max: 900, lh: 140 });
+    const Mn = mn.charAt(0).toUpperCase() + mn.slice(1); c.font = `800 130px ${RFD}`;
+    const head = c.measureText(`${Mn} foi de`).width > 900 ? [Mn, 'foi de'] : [`${Mn} foi de`];
+    head.forEach((t, i) => rText(c, t, 90, 850 + i * 140, `800 130px ${RFD}`, '#fff', { max: 900, lh: 140 }));
+    const yTop = 850 + (head.length - 1) * 140;
     let fs = 150; c.font = `800 ${fs}px ${RFD}`; while (fs > 104 && c.measureText(`${word} ${emo}`).width > 900) { fs -= 4; c.font = `800 ${fs}px ${RFD}`; }
     const y = rText(c, `${word} ${emo}`, 90, yTop + fs + 10, `800 ${fs}px ${RFD}`, RC.pink, { max: 900, lh: fs + 8, lines: 2 });
     rText(c, sub, 90, y + 120, `600 50px ${RFB}`, RC.soft, { max: 860, lh: 66, lines: 3 });
