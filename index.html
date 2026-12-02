@@ -4931,10 +4931,11 @@ function dreamCard(x) {
 function homeDreams() {
   if (!toolOn('rotina', 'sonhos')) return '';
   const open = S.data.dreams.filter(x => !x.done), pro = PLAN_READY && S.mode === 'remote' && !isPro() ? ' <span class="pro-pill">PRO</span>' : '';
-  if (!open.length) return `<section class="section"><button class="card hd-empty" data-rview="sonhos"><span class="hd-ic">✨</span><span><b>Monte o seu Vision Board${pro}</b><small>Uma foto pra cada sonho: a viagem, a casa, a marca que você quer fechar. Ver todo dia lembra por que você cria.</small></span><span class="hd-go">›</span></button></section>`;
+  const head = `<div class="row-h"><h2 class="hd-h">Meu Vision Board <span aria-hidden="true">✨🍒</span>${pro}</h2><button class="link" data-rview="sonhos">${open.length ? 'Abrir quadro' : 'Montar'}</button></div>`;
+  if (!open.length) return `<section class="section">${head}<button class="hd-empty" data-rview="sonhos"><span class="hd-ic" aria-hidden="true">🍒</span><span><b>Monte o seu quadro dos sonhos ✨</b><small>Uma foto pra cada sonho: a viagem, a casa, a marca que você quer fechar. Ver todo dia lembra por que você cria.</small></span><span class="hd-go">›</span></button></section>`;
   const pick = [...open.filter(x => x.img), ...open.filter(x => !x.img)].slice(0, 4), more = open.length - pick.length;
   const tile = (x, i) => { const a = dArea(x.area); return `<span class="hd-t" style="background:linear-gradient(150deg,${a[2]},${a[3]})">${x.img ? `<img src="${esc(x.img)}" alt="" loading="lazy">` : ''}<span class="hd-c">${esc(x.title)}</span>${i === pick.length - 1 && more > 0 ? `<span class="hd-more">+${more}</span>` : ''}</span>`; };
-  return `<section class="section"><div class="row-h"><h2>Meu Vision Board${pro}</h2><button class="link" data-rview="sonhos">Abrir quadro</button></div>
+  return `<section class="section">${head}
     <button class="hd-grid n${pick.length}" data-rview="sonhos" aria-label="Abrir o Vision Board">${pick.map(tile).join('')}</button>
     <div class="sub" style="margin-top:8px">Lembra por que você está fazendo tudo isso 💗</div></section>`;
 }
@@ -4948,7 +4949,9 @@ function homeDreams() {
 .hd-t img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .hd-c{position:absolute;inset:auto 0 0 0;padding:30px 10px 9px;background:linear-gradient(transparent,rgb(0 0 0 / .6));font-family:var(--display);font-weight:700;font-size:14px;line-height:1.15;text-wrap:balance}
 .hd-more{position:absolute;top:8px;right:8px;background:rgb(255 255 255 / .9);color:#420725;font-weight:800;font-size:12px;border-radius:999px;padding:3px 9px}
-.hd-empty{display:flex;align-items:center;gap:14px;width:100%;text-align:left;cursor:pointer;background:linear-gradient(135deg,#420725,#9C2F5E);color:#fff;border:0}
+.hd-empty{display:flex;align-items:center;gap:14px;width:100%;text-align:left;cursor:pointer;background:linear-gradient(135deg,#420725,#9C2F5E);color:#fff;border:0;border-radius:20px;padding:18px 18px;font:inherit}
+.hd-empty b,.hd-empty small{color:#fff}
+.hd-h span{font-size:.9em}
 .hd-empty b{display:block;font-family:var(--display);font-size:17px}.hd-empty small{display:block;opacity:.85;margin-top:3px;line-height:1.35}
 .hd-ic{font-size:26px}.hd-go{margin-left:auto;font-size:24px;opacity:.8}
 `; document.head.appendChild(st); })();
