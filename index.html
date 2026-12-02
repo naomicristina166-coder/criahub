@@ -1488,6 +1488,7 @@ function vHome() {
     <div class="row-h"><h2>Próximas entregas</h2><button class="link" data-tab="agenda">Ver agenda</button></div>
     ${upcoming.length ? `<div class="list">${upcoming.slice(0, 2).map(dvRow).join('')}</div>` : `<div class="empty"><strong>Nenhuma entrega pendente</strong>Quando fechar um vídeo com uma marca, cadastre aqui com o prazo.<span class="ex">Exemplo: 3 Reels pra marca de skincare, prazo na sexta.</span><button class="btn sm" data-new="deliveries" style="margin-top:10px">${ic('plus')}Nova entrega</button></div>`}
   </section>
+  ${homeDreams()}
   ${idea ? `<section class="section"><div class="row-h"><h2>Ideia do dia</h2><button class="link" data-tab="ideias">Banco de ideias</button></div>
     <div class="card idea-day"><div class="q">${esc(idea.title)}</div>${idea.notes ? `<div class="sub" style="margin-top:6px">${esc(idea.notes)}</div>` : ''}</div></section>` : ''}
   ${homeWhatsNew()}
@@ -4915,6 +4916,20 @@ function dreamCard(x) {
     ${x.img ? `<img src="${esc(x.img)}" alt="" loading="lazy">${cap}` : `<span class="ph" style="background:${bg}">${cap}</span>`}
     <span class="area">${esc(a[1])}</span>${x.example ? '<span class="ex" style="position:absolute;bottom:10px;right:10px;background:rgb(255 255 255 / .85)">exemplo</span>' : ''}</button>`;
 }
+/* Início: Vision Board logo depois de "Próximas entregas" */
+function homeDreams() {
+  const open = S.data.dreams.filter(x => !x.done);
+  const head = `<div class="row-h"><h2>Vision Board</h2><button class="link" data-rview="sonhos">${open.length ? 'Ver quadro' : 'Abrir'}</button></div>`;
+  if (!open.length) return `<section class="section">${head}<button class="learn-link" data-rview="sonhos"><span class="gi" aria-hidden="true">✨</span><span><b>Monte seu Vision Board</b><small>Uma imagem pra cada sonho, pra lembrar todo dia por que você cria.</small></span></button></section>`;
+  return `<section class="section">${head}<div class="dr-home">${open.slice(0, 4).map(x => dreamCard(x).replace(`data-dream-edit="${x.id}"`, 'data-rview="sonhos"')).join('')}</div></section>`;
+}
+(() => { const st = document.createElement('style'); st.textContent = `
+.dr-home{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dr-home .dr{margin:0}
+.dr-home .dr img{height:150px;min-height:0}
+.dr-home .dr .ph{min-height:150px;box-shadow:none;border-radius:0}
+@media (min-width:700px){.dr-home{grid-template-columns:repeat(4,1fr)}}
+`; document.head.appendChild(st); })();
 function vDreams() {
   const all = S.data.dreams, open = all.filter(x => !x.done), done = all.filter(x => x.done);
   if (!all.length) return `<div class="empty"><strong>Seu Vision Board começa aqui</strong>Coloque uma imagem pra cada sonho: a viagem, a casa, a marca que você quer fechar. Ver todo dia lembra por que você está criando.
