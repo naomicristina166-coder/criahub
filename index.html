@@ -1394,7 +1394,7 @@ function render() {
   proDecorate(v);
   if (armKey && armSel && Date.now() - armAt < 5000) { const ab = v.querySelector(armSel); if (ab) { ab.classList.add('armed'); ab.textContent = armMsg; } }
   { const h1 = v.querySelector('.head h1'); if (h1 && !h1.querySelector('.helpq')) h1.insertAdjacentHTML('beforeend', `<button class="helpq" data-help="${helpKey()}" aria-label="O que é essa tela?">?</button>`); }
-  segFix(subK !== S.animKey); timerChip(); if (!S.loading) { checkBadges(); checkRetro(); checkGrowth(); migrateTaskTypes(); checkOnboard(); checkSteps(); checkBday(); checkStories(); }
+  segFix(subK !== S.animKey); timerChip(); if (!S.loading) { checkBadges(); checkRetro(); checkGrowth(); migrateTaskTypes(); checkOnboard(); checkDreamsOn(); checkSteps(); checkBday(); checkStories(); }
   if (S.animKey !== subK) { S.animKey = subK; v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); clearTimeout(S.animT); S.animT = setTimeout(() => v.classList.remove('enter'), 700); }
 }
 
@@ -1484,6 +1484,7 @@ function vHome() {
   ${nudgeHtml()}
   ${homePend()}
   ${homeDay()}
+  ${homeDreams()}
   <section class="section">
     <div class="row-h"><h2>Próximas entregas</h2><button class="link" data-tab="agenda">Ver agenda</button></div>
     ${upcoming.length ? `<div class="list">${upcoming.slice(0, 2).map(dvRow).join('')}</div>` : `<div class="empty"><strong>Nenhuma entrega pendente</strong>Quando fechar um vídeo com uma marca, cadastre aqui com o prazo.<span class="ex">Exemplo: 3 Reels pra marca de skincare, prazo na sexta.</span><button class="btn sm" data-new="deliveries" style="margin-top:10px">${ic('plus')}Nova entrega</button></div>`}
@@ -2534,7 +2535,7 @@ const allTools = () => Object.fromEntries(Object.entries(TOOLS).flatMap(([tab, T
 /* se a tela escolhida está desligada, abre a primeira ligada */
 function toolsFix() { Object.entries(TOOLS).forEach(([tab, T]) => { if (!toolOn(tab, S.f[T.f])) S.f[T.f] = T.list[0][0]; }); }
 function toolsFor(kinds, focus) {
-  const on = ['estudio.alta', 'rotina.metas', 'rotina.habitos', 'rotina.conquistas', 'marcas.prospec', 'marcas.kit', 'agenda.entregas', 'agenda.datas', 'estudio.ideias', 'financeiro.rendas', 'financeiro.preco'];
+  const on = ['estudio.alta', 'rotina.metas', 'rotina.sonhos', 'rotina.habitos', 'rotina.conquistas', 'marcas.prospec', 'marcas.kit', 'agenda.entregas', 'agenda.datas', 'estudio.ideias', 'financeiro.rendas', 'financeiro.preco'];
   if (kinds.includes('ugc')) on.push('estudio.gravar', 'estudio.revisor', 'estudio.ganchos', 'marcas.contratos');
   if (kinds.includes('canvas')) on.push('marcas.contas', 'financeiro.dolar', 'estudio.ganchos');
   if (kinds.includes('rendas')) on.push('financeiro.gastos');
@@ -4914,6 +4915,36 @@ function dreamCard(x) {
   return `<button type="button" class="dr ${x.done ? 'done' : ''}" data-dream-edit="${x.id}" aria-label="${esc(x.title)}${x.done ? ', realizado' : ''}">
     ${x.img ? `<img src="${esc(x.img)}" alt="" loading="lazy">${cap}` : `<span class="ph" style="background:${bg}">${cap}</span>`}
     <span class="area">${esc(a[1])}</span>${x.example ? '<span class="ex" style="position:absolute;bottom:10px;right:10px;background:rgb(255 255 255 / .85)">exemplo</span>' : ''}</button>`;
+}
+/* Vision Board na Início: as fotos dos sonhos sempre à vista */
+function homeDreams() {
+  if (!toolOn('rotina', 'sonhos')) return '';
+  const open = S.data.dreams.filter(x => !x.done), pro = PLAN_READY && S.mode === 'remote' && !isPro() ? ' <span class="pro-pill">PRO</span>' : '';
+  if (!open.length) return `<section class="section"><button class="card hd-empty" data-rview="sonhos"><span class="hd-ic">✨</span><span><b>Monte o seu Vision Board${pro}</b><small>Uma foto pra cada sonho: a viagem, a casa, a marca que você quer fechar. Ver todo dia lembra por que você cria.</small></span><span class="hd-go">›</span></button></section>`;
+  const pick = [...open.filter(x => x.img), ...open.filter(x => !x.img)].slice(0, 4), more = open.length - pick.length;
+  const tile = (x, i) => { const a = dArea(x.area); return `<span class="hd-t" style="background:linear-gradient(150deg,${a[2]},${a[3]})">${x.img ? `<img src="${esc(x.img)}" alt="" loading="lazy">` : ''}<span class="hd-c">${esc(x.title)}</span>${i === pick.length - 1 && more > 0 ? `<span class="hd-more">+${more}</span>` : ''}</span>`; };
+  return `<section class="section"><div class="row-h"><h2>Meu Vision Board${pro}</h2><button class="link" data-rview="sonhos">Abrir quadro</button></div>
+    <button class="hd-grid n${pick.length}" data-rview="sonhos" aria-label="Abrir o Vision Board">${pick.map(tile).join('')}</button>
+    <div class="sub" style="margin-top:8px">Lembra por que você está fazendo tudo isso 💗</div></section>`;
+}
+(() => { const st = document.createElement('style'); st.textContent = `
+.hd-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%;padding:0;border:0;background:none;cursor:pointer;text-align:left}
+.hd-grid.n1{grid-template-columns:1fr}.hd-grid.n2{grid-template-columns:1fr 1fr}.hd-grid.n3{grid-template-columns:repeat(3,1fr)}
+@media (max-width:520px){.hd-grid.n4{grid-template-columns:1fr 1fr}}
+.hd-grid:focus-visible{outline:3px solid var(--accent,#420725);outline-offset:3px;border-radius:18px}
+.hd-t{position:relative;display:block;aspect-ratio:4/5;border-radius:16px;overflow:hidden;color:#fff}
+.hd-grid.n1 .hd-t{aspect-ratio:16/9}
+.hd-t img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hd-c{position:absolute;inset:auto 0 0 0;padding:30px 10px 9px;background:linear-gradient(transparent,rgb(0 0 0 / .6));font-family:var(--display);font-weight:700;font-size:14px;line-height:1.15;text-wrap:balance}
+.hd-more{position:absolute;top:8px;right:8px;background:rgb(255 255 255 / .9);color:#420725;font-weight:800;font-size:12px;border-radius:999px;padding:3px 9px}
+.hd-empty{display:flex;align-items:center;gap:14px;width:100%;text-align:left;cursor:pointer;background:linear-gradient(135deg,#420725,#9C2F5E);color:#fff;border:0}
+.hd-empty b{display:block;font-family:var(--display);font-size:17px}.hd-empty small{display:block;opacity:.85;margin-top:3px;line-height:1.35}
+.hd-ic{font-size:26px}.hd-go{margin-left:auto;font-size:24px;opacity:.8}
+`; document.head.appendChild(st); })();
+/* quem passou pelo cadastro antes ficou com o Vision Board desligado: religa uma vez (dá pra desligar de novo em Ajustes) */
+function checkDreamsOn() {
+  const p = S.profile; if (S.loading || p.dreamsOn || !p.tools) return;
+  saveProfile({ dreamsOn: today(), ...(p.tools['rotina.sonhos'] === false ? { tools: { ...p.tools, 'rotina.sonhos': true } } : {}) });
 }
 function vDreams() {
   const all = S.data.dreams, open = all.filter(x => !x.done), done = all.filter(x => x.done);
