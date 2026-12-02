@@ -3908,7 +3908,7 @@ function rBase(c, k) {
   c.fillStyle = RC.bg; c.fillRect(0, 0, 1080, 1920);
   c.fillStyle = 'rgba(255,255,255,.045)'; [[960 + (k * 37) % 120, 240, 300], [90 + (k * 53) % 140, 1720, 360]].forEach(([x, y, r]) => { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); });
   rLogo(c, 90, 190, 76);
-  rText(c, '@criahubb', 540, 1830, `600 36px ${RFB}`, 'rgba(255,255,255,.55)', { align: 'center' });
+  rText(c, '@criahubapp', 540, 1830, `600 36px ${RFB}`, 'rgba(255,255,255,.55)', { align: 'center' });
 }
 function rEyebrow(c, t, y) { if ('letterSpacing' in c) c.letterSpacing = '6px'; rText(c, t, 90, y, `800 40px ${RFB}`, RC.rec); if ('letterSpacing' in c) c.letterSpacing = '0px'; }
 function rCard(c, x, y, w, h, fill) { c.fillStyle = fill; c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, 36); else c.rect(x, y, w, h); c.fill(); }
@@ -4002,7 +4002,7 @@ function retroSlides(s, hide, name) {
     c.fillStyle = 'rgba(255,255,255,.045)'; c.beginPath(); c.arc(540, 900, 520, 0, Math.PI * 2); c.fill();
     rLogo(c, 540, 930, 220, 'center');
     rText(c, 'quem cria, se organiza.', 540, 1100, `700 66px ${RFD}`, RC.pink, { align: 'center' });
-    rText(c, '@criahubb', 540, 1260, `800 76px ${RFB}`, '#fff', { align: 'center' });
+    rText(c, '@criahubapp', 540, 1260, `800 76px ${RFB}`, '#fff', { align: 'center' });
     rText(c, ano ? `Meu ano de cria · ${yr}` : `Meu mês de cria · ${mn} de ${yr}`, 540, 1760, `600 40px ${RFB}`, 'rgba(255,255,255,.6)', { align: 'center' });
   });
   return out;
@@ -4024,9 +4024,9 @@ function retroSoft(s) {
   const [word, emo, sub] = retroSoftTone(s), mn = periodName(s);
   return [c => {
     rBase(c, 1); rEyebrow(c, isYear(s) ? 'MEU ANO DE CRIA' : 'MEU MÊS DE CRIA', 680);
-    rText(c, `${mn.charAt(0).toUpperCase() + mn.slice(1)} foi de`, 90, 850, `800 130px ${RFD}`, '#fff', { max: 900, lh: 140 });
+    const yTop = rText(c, `${mn.charAt(0).toUpperCase() + mn.slice(1)} foi de`, 90, 850, `800 130px ${RFD}`, '#fff', { max: 900, lh: 140 });
     let fs = 150; c.font = `800 ${fs}px ${RFD}`; while (fs > 104 && c.measureText(`${word} ${emo}`).width > 900) { fs -= 4; c.font = `800 ${fs}px ${RFD}`; }
-    const y = rText(c, `${word} ${emo}`, 90, 1010, `800 ${fs}px ${RFD}`, RC.pink, { max: 900, lh: fs + 8, lines: 2 });
+    const y = rText(c, `${word} ${emo}`, 90, yTop + fs + 10, `800 ${fs}px ${RFD}`, RC.pink, { max: 900, lh: fs + 8, lines: 2 });
     rText(c, sub, 90, y + 120, `600 50px ${RFB}`, RC.soft, { max: 860, lh: 66, lines: 3 });
     c.fillStyle = 'rgba(255,255,255,.15)'; c.fillRect(90, 1560, 900, 3);
     rText(c, 'quem cria, se organiza.', 90, 1660, `700 58px ${RFD}`, RC.pink);
@@ -4529,7 +4529,7 @@ Regras: português do Brasil; no máximo ${PKM.tone === 'direta' ? 70 : 130} pal
   if (d.act === 'kitcopy') { try { await navigator.clipboard.writeText(kitText()); toast('Texto do mídia kit copiado'); } catch (_) { toast('Não consegui copiar aqui.'); } return; }
   if (d.act === 'kitdl') { const html = kitHtml(), fn = `midia-kit-${(S.profile.name || 'creator').toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'creator'}.html`; if (S.downloads) { try { await S.downloads.save({ filename: fn, data: html }); toast('Mídia kit salvo'); } catch (e) { if (!['declined', 'cancelled'].includes(e?.code)) toast('Não consegui salvar o arquivo.'); } } else { try { await navigator.clipboard.writeText(kitText()); toast('Download indisponível aqui. Copiei o texto.'); } catch (_) {} } return; }
   if (d.hookidea) { const x = S.data.deliveries.find(v => v.id === d.hookidea); if (x && x.hook) { await put('ideas', { id: newId(), title: x.hook, tag: 'Gancho', status: 'nova', notes: `Funcionou em "${x.title}" (${(+x.views).toLocaleString('pt-BR')} views). Tipo: ${x.hookType || '—'}.`, created: new Date().toISOString() }); toast('Gancho salvo nas Ideias'); } return; }
-  if (d.bshare) { const b = BADGES.find(x => x[0] === d.bshare); if (b) { try { await navigator.clipboard.writeText(`Conquista desbloqueada no @criahubb: ${b[1]}! ${b[2]}. Quem cria, se organiza.`); toast('Copiado. Agora é só postar!'); } catch (_) {} } return; }
+  if (d.bshare) { const b = BADGES.find(x => x[0] === d.bshare); if (b) { try { await navigator.clipboard.writeText(`Conquista desbloqueada no @criahubapp: ${b[1]}! ${b[2]}. Quem cria, se organiza.`); toast('Copiado. Agora é só postar!'); } catch (_) {} } return; }
   if (d.act === 'scam') { const c = S.ct, txt = (c.scIn || '').trim(), imgs = c.sImgs; if (!txt && !imgs.length) { toast('Cole a mensagem ou envie prints'); return; } await gated('msg', () => ask('scOut', scamPrompt(txt, imgs.length), imgs)); return; }
   if (d.sview) { S.f.sview = d.sview; S.tab = 'estudio'; S.ct.err = ''; render(); window.scrollTo(0, 0); return; }
   if (d.fview) { S.f.fview = d.fview; S.tab = 'financeiro'; render(); window.scrollTo(0, 0); return; }
