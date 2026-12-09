@@ -26,7 +26,7 @@ window.CRIAHUB_CONFIG = {
 
 /* atualização automática: quando sai uma versão nova do app, ele recarrega sozinho
    (ao abrir ou voltar pro app, e só se não tiver nenhuma janela aberta por cima). Troque o número a cada versão. */
-window.CRIAHUB_BUILD = '2026-12-09-2100';
+window.CRIAHUB_BUILD = '2026-12-09-2110';
 (function () {
   var busy = false;
   async function check() {
@@ -4916,10 +4916,55 @@ const VB_QUOTES = [
   'Faz hoje o que a você do futuro vai agradecer.',
   'Seu Vision Board não é enfeite. É mapa.',
   'Dinheiro segue quem entrega com consistência.',
-  'Ninguém nasce pronta. A gente fica pronta fazendo.'
+  'Ninguém nasce pronta. A gente fica pronta fazendo.',
+  'Feito é melhor que perfeito. Postado é melhor que guardado.',
+  'Sua história é o conteúdo que ninguém consegue copiar.',
+  'Hoje pode ser o dia em que a marca certa te encontra.',
+  'Quem mostra o processo inspira mais do que quem só mostra o resultado.',
+  'Comparação rouba tempo. Use o seu pra criar.',
+  'Pequenas entregas todo dia viram uma carreira inteira.',
+  'Você já sabe mais do que sabia ontem. Isso é crescer.',
+  'Descansar também faz parte do plano.',
+  'O algoritmo muda. A sua constância fica.',
+  'Seu valor não cai porque alguém não viu.',
+  'Grava com o celular que você tem. O resto vem depois.',
+  'Cada vídeo é um treino. Cada treino te deixa melhor.',
+  'Quem tem rotina não depende de motivação.',
+  'A sua voz é o seu diferencial. Não troque por moda.',
+  'Uma ideia anotada vale mais que dez esquecidas.',
+  'Organização é carinho com a você do futuro.',
+  'Seu primeiro "sim" grande vem depois de muitos pequenos.',
+  'Não espera ter coragem. Faz com medo mesmo.',
+  'Cobrar o seu valor também é cuidar do seu sonho.',
+  'Seu ritmo é seu. Ninguém mais corre a sua corrida.',
+  'Aprender a usar a tecnologia a seu favor é o novo superpoder.',
+  'Quando der vontade de parar, lembra de por que você começou.',
+  'Toda creator grande já teve zero seguidores.',
+  'Seu sonho cabe na sua agenda. Abre espaço pra ele.',
+  'A meta de hoje é só dar o próximo passo.',
+  'Consistência é fazer mesmo quando ninguém está vendo.',
+  'Você não está atrasada. Está no seu tempo.',
+  'O mundo precisa ver o que só você sabe criar.',
+  'Errou o vídeo? Ótimo. Agora você sabe como fazer melhor.',
+  'Celebre cada entrega. Foi você que fez.',
+  'Disciplina hoje, liberdade amanhã.',
+  'Quem acredita no próprio trabalho convence as marcas também.',
+  'O seu "ainda não" não é um "nunca".',
+  'Faça o simples bem feito, todos os dias.',
+  'Cuida da sua rotina que ela cuida dos seus sonhos.',
+  'Cada sonho realizado começou como uma foto num quadro.',
+  'Seu talento abre portas. A sua organização mantém elas abertas.',
+  'Não precisa ser viral. Precisa ser verdadeiro.',
+  'Uma marca de cada vez, até virar uma carteira inteira.',
+  'Hoje é dia de fazer o que você prometeu pra você.',
+  'Coragem é postar antes de se sentir pronta.',
+  'Seus sonhos estão te esperando do outro lado da constância.',
+  'A creator organizada dorme melhor. E cria melhor.',
+  'Você é a CEO da sua própria história.'
 ];
 let VB_Q = null;
-function vbQuoteIdx() { if (VB_Q === null) { const d = new Date(); VB_Q = (d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate()) % VB_QUOTES.length; } return VB_Q; }
+/* uma frase por dia: conta os dias desde 1/1/2026, então nunca repete em dias seguidos e só volta a repetir depois de passar por todas */
+function vbQuoteIdx() { if (VB_Q === null) { const d = new Date(), n = Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 0, 1)) / 864e5); VB_Q = ((n % VB_QUOTES.length) + VB_QUOTES.length) % VB_QUOTES.length; } return VB_Q; }
 function vbQuote(dark) {
   return `<div class="vb-q${dark ? ' dark' : ''}" aria-live="polite"><span class="vb-sp s1" aria-hidden="true">✦</span><span class="vb-sp s2" aria-hidden="true">✧</span><span class="vb-sp s3" aria-hidden="true">✦</span><span class="vb-sp s4" aria-hidden="true">🍒</span>
     <span class="vb-ey">Frase do dia</span><p class="vb-t" key="${vbQuoteIdx()}">${esc(VB_QUOTES[vbQuoteIdx()])}</p>
