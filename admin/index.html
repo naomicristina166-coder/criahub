@@ -343,7 +343,7 @@ textarea.ta{width:100%;min-height:80px;border:1px solid var(--line);border-radiu
     st.ov = ov.data; st.daily = daily.data || []; st.screens = screens.data || []; st.users = users.data || []; st.wl = wl.data || [];
     st.fb = fb.data || []; st.errs = errs.data || []; st.rev = rev.data || [];
     st.sel = st.daily.length - 1;
-    render(); loadFund(); loadAff(); loadFora(); loadFn();
+    render(); loadFund(); loadAff(); loadFora(); loadFn(); loadTerms();
   }
 
   /* ---------- telas ---------- */
@@ -987,6 +987,11 @@ textarea.ta{width:100%;min-height:80px;border:1px solid var(--line);border-radiu
       </article>`).join('') : '<p class="sub">Nenhuma afiliada ainda. Abra uma pessoa em Creators e toque em “Tornar afiliada”.</p>'}`;
   }
   Object.assign(st, { fn: null, fnMissing: false, fnSure: false });
+  async function loadTerms() {
+    const r = await sb.rpc('admin_founder_terms');
+    if (r.error) { st.termsMissing = true; st.terms = []; } else { st.termsMissing = false; st.terms = r.data || []; }
+    if (st.tab === 'crias') render();
+  }
   async function loadFn() {
     const r = await sb.rpc('admin_founder_news_list');
     if (r.error) { st.fnMissing = /admin_founder_news|function|schema cache/i.test(r.error.message); st.fn = []; } else st.fn = r.data || [];
@@ -1026,6 +1031,7 @@ textarea.ta{width:100%;min-height:80px;border:1px solid var(--line);border-radiu
       <section class="card" style="padding:14px 16px;margin-bottom:16px">
         <h2 style="margin:0 0 4px">Mandar novidade pras fundadoras 📣</h2>
         <p class="sub" style="margin:0 0 10px">Chega como notificação no celular de cada fundadora (de quem ligou as notificações). Ao tocar, o app abre direto na novidade, que também fica guardada no topo do Guia da Fundadora.</p>
+        ${st.termsMissing ? '<div class="fund-miss" style="margin-bottom:10px"><b>Termo de parceria: falta um passo</b><p class="sub" style="margin-top:4px">Rode o arquivo <b>supabase/termo-fundadoras.sql</b> no SQL Editor do Supabase e atualize esta página pra ver quem já assinou.</p></div>' : ''}
         ${st.fnMissing ? '<div class="fund-miss"><b>Falta um passo</b><p class="sub" style="margin-top:4px">Rode o arquivo <b>supabase/fundadoras-novidades.sql</b> no SQL Editor do Supabase e atualize esta página.</p></div>' : `<form id="fnf" style="display:flex;flex-direction:column;gap:8px">
           <input name="title" maxlength="90" required placeholder="Título (ex.: Chegou o Guia da Fundadora!)" class="search" style="width:100%">
           <textarea name="body" maxlength="600" rows="3" placeholder="O que mudou, em 1 ou 2 frases" class="search" style="width:100%;min-height:80px;padding-top:10px"></textarea>
@@ -1035,7 +1041,7 @@ textarea.ta{width:100%;min-height:80px;border:1px solid var(--line);border-radiu
         ${(st.fn || []).length ? `<h3 style="margin:14px 0 6px">Já mandadas</h3>${st.fn.map(n => `<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)"><span style="flex:1;min-width:0"><b>${esc(n.title)}</b><span class="note" style="display:block;margin:2px 0 0">${dt(n.at)}${n.body ? ' · ' + esc(n.body) : ''}</span></span><button class="chip" data-fndel="${n.id}">Apagar</button></div>`).join('')}` : ''}`}
       </section>
       ${F.length ? F.map(a => { const u = a.u, w = wa(u.whatsapp); return `<article class="card" style="margin-bottom:10px;padding:14px 16px">
-        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="flex:1">${esc(a.name)}${a.active ? '' : ' <span class="note">(pausada)</span>'}</b>${u.plan === 'pro' ? `<span class="pill pro">Pro${u.plan_until ? ' até ' + dt(u.plan_until) : ''}</span>` : '<span class="pill warn">sem Pro</span>'}</div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="flex:1">${esc(a.name)}${a.active ? '' : ' <span class="note">(pausada)</span>'}</b>${(() => { const tm = (st.terms || []).find(x => x.user_id === a.user_id); return st.termsMissing ? '' : tm ? `<span class="pill pro" title="Assinado por ${esc(tm.name)}">Termo ✓ ${dt(tm.at)}</span>` : '<span class="pill warn">Termo pendente</span>'; })()}${u.plan === 'pro' ? `<span class="pill pro">Pro${u.plan_until ? ' até ' + dt(u.plan_until) : ''}</span>` : '<span class="pill warn">sem Pro</span>'}</div>
         <p class="sub" style="margin:6px 0">${esc(a.email || '')}${u.instagram ? ' · @' + esc(u.instagram) : ''}${u.last_seen ? ' · usou ' + ago(u.last_seen) : ''}</p>
         <p class="sub" style="margin:0 0 8px">${a.isAff ? `Afiliada · código <b>${esc(a.code)}</b> · ${a.rate_first !== a.rate_after ? `${a.rate_first}% → ${a.rate_after}%` : `${a.rate_after}%`} · ${a.referred} indicada${a.referred == 1 ? '' : 's'} · ${a.pro_active} de 10 no Pro pra meta dos 25% · a receber ${brl2(a.to_pay)} · ${a.pix_key ? 'Pix ✓' : '<b>sem chave Pix</b>'}` : '<b>Ainda não é afiliada</b> · abra em Creators pra criar o link dela'}</p>
         <div class="chips">${w ? `<a class="chip" href="${esc(w)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}${a.isAff ? `<button class="chip" data-affcopy="https://criahub.app.br/lista?origem=${esc(a.code)}">Link da lista</button><button class="chip" data-affcopy="https://criahub.app.br/?ref=${esc(a.code)}">Link do app</button>` : ''}</div>
