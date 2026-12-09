@@ -26,7 +26,7 @@ window.CRIAHUB_CONFIG = {
 
 /* atualização automática: quando sai uma versão nova do app, ele recarrega sozinho
    (ao abrir ou voltar pro app, e só se não tiver nenhuma janela aberta por cima). Troque o número a cada versão. */
-window.CRIAHUB_BUILD = '2026-12-09-2030';
+window.CRIAHUB_BUILD = '2026-12-09-2035';
 (function () {
   var busy = false;
   async function check() {
@@ -4361,7 +4361,7 @@ function openSettings() {
   $('#layer').innerHTML = `<div class="scrim" data-scrim><form class="sheet" data-form="settings" role="dialog" aria-modal="true" aria-label="Ajustes">
     <div class="sh"><h2>Ajustes</h2><button type="button" class="iconbtn" data-act="close" aria-label="Fechar">${ic('x')}</button></div>
     ${S.mode === 'remote' ? `<div class="card section" style="gap:8px"><b>Seu plano</b><span class="sub">${ADMIN ? 'Veja a tela do Pro e os links do Asaas.' : isPro() ? `Você é Pro${PLAN && PLAN.until ? ` até ${String(PLAN.until).slice(0, 10).split('-').reverse().join('/')}` : ''} ✨` : 'Você está no plano Grátis.'}</span><div class="row-btns"><button type="button" class="btn sm ghost" data-pro="">${ADMIN ? 'Abrir tela do Pro' : isPro() ? 'Ver o que tem no Pro' : 'Conhecer o Pro'}</button>${!ADMIN && isPro() && PLAN && PLAN.until ? '<button type="button" class="btn sm ghost" data-paycancel="">Cancelar assinatura</button>' : ''}</div></div>` : ''}
-    ${FOUNDER || ADMIN ? `<div class="set-row card section" style="gap:8px"><span><b>Termo de parceria 📝</b><small>${termoSigned() ? 'Assinado ✓ · toque pra reler' : FOUNDER ? 'Falta assinar' : 'O termo que as Crias Fundadoras assinam'}</small></span><button type="button" class="btn sm" data-termo="open">Abrir</button></div>` : ''}
+    ${(TERMO_LIVE && FOUNDER) || ADMIN ? `<div class="set-row card section" style="gap:8px"><span><b>Termo de parceria 📝</b><small>${termoSigned() ? 'Assinado ✓ · toque pra reler' : 'Falta assinar'}</small></span><button type="button" class="btn sm" data-termo="open">Abrir</button></div>` : ''}
     ${manOk() ? `<div class="set-row card section" style="gap:8px"><span><b>Guia da Fundadora 📖</b><small>Tudo sobre o CriaHub, em 8 aulas rápidas</small></span><button type="button" class="btn sm" data-act="manual">Abrir</button></div>` : ''}
     ${AFF ? `<div class="set-row card section" style="gap:8px"><span><b>Painel de afiliada 💸</b><small>Seu link, suas indicadas e quanto você tem a receber</small></span><button type="button" class="btn sm" data-act="aff">Abrir</button></div>` : ''}
     <details class="set-g"><summary><span class="set-i">👤</span><span><b>Perfil</b><small>Nome, @, WhatsApp e aniversário</small></span></summary><div class="set-b">
@@ -4866,7 +4866,7 @@ function painelOn() { return ADMIN && !painelHidden(); }
 async function adminCheck() {
   const sb = window.criahubSupabase; if (!sb || S.mode !== 'remote') return;
   try { const { data, error } = await sb.rpc('is_admin'); ADMIN = !error && data === true; } catch (_) { ADMIN = false; }
-  if (ADMIN) { render(); if (location.hash === '#painel') openPainel(); }
+  if (ADMIN) { render(); if (location.hash === '#painel') openPainel(); else if (typeof termoAuto === 'function') termoAuto(); }
 }
 function openPainel() {
   if (!ADMIN || document.getElementById('painelLayer')) return;
@@ -6704,7 +6704,7 @@ async function affLoad() {
   if (ref) { try { await sb.rpc('aff_claim', { p_code: ref }); localStorage.removeItem('criahub:ref'); } catch (_) {} }
   try { const { data, error } = await sb.rpc('aff_me'); AFF = error ? null : data; } catch (_) { AFF = null; }
   try { const { data, error } = await sb.rpc('am_founder'); FOUNDER = !error && data === true; } catch (_) { FOUNDER = false; }
-  if (FOUNDER) { await termoLoad(); render(); termoAuto(); }
+  if (FOUNDER) { await termoLoad(); render(); if (TERMO_LIVE) termoAuto(); }
   AFF_READY = true; if (sheet && sheet.col === 'aff') openAff();
 }
 const affBrl = v => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
@@ -6865,10 +6865,13 @@ function openAff() {
    Toda fundadora vê o termo ao abrir o app até assinar. Enquanto não assina: lembrete na Início
    e o termo abre de novo a cada vez que ela entra. Assinado: some, e fica em Ajustes › Ajuda pra reler.
    A assinatura vai pro Supabase (supabase/termo-fundadoras.sql) e também fica no perfil dela. */
-const TERMO_V = 'v1-2026-12-09';
+var TERMO_V = 'v1-2026-12-09';
+/* false = prévia: só a admin vê o termo (como se fosse fundadora). true = todas as Crias Fundadoras veem. */
+var TERMO_LIVE = false;
+function termoWho() { return TERMO_LIVE ? FOUNDER : ADMIN; }
 var TERMO = undefined, TERMO_AUTO = false;
 function termoSigned() { const p = S.profile.termoFund; return !!((TERMO && TERMO.version === TERMO_V) || (p && p.v === TERMO_V)); }
-function termoPending() { return FOUNDER && S.mode === 'remote' && !termoSigned(); }
+function termoPending() { return termoWho() && S.mode === 'remote' && !termoSigned(); }
 function termoInfo() { const p = S.profile.termoFund; if (TERMO && TERMO.version === TERMO_V) return { name: TERMO.name, at: TERMO.at }; if (p && p.v === TERMO_V) return { name: p.name, at: p.at }; return null; }
 async function termoLoad() {
   const sb = window.criahubSupabase; if (!sb) return;
@@ -6898,7 +6901,7 @@ function openTermo() {
   const info = termoInfo(), dt = info && info.at ? new Date(info.at).toLocaleDateString('pt-BR') : '';
   const foot = info
     ? `<div class="termo-ok">✅ Assinado por <b>${esc(info.name || '')}</b>${dt ? ' em ' + dt : ''}.</div>`
-    : FOUNDER
+    : (FOUNDER || ADMIN)
       ? `<div class="termo-sign"><div class="field"><label for="termo_nome">Seu nome completo</label><input id="termo_nome" maxlength="120" autocomplete="name" value="${esc(S.profile.name || '')}"></div>
         <label class="termo-ck"><input type="checkbox" id="termo_ck"> Li e concordo com o termo de parceria das Crias Fundadoras.</label>
         <div class="termo-btns"><button type="button" class="btn" data-termo="sign">Assinar termo</button><button type="button" class="btn ghost" data-termo="later">Ler depois</button></div>
@@ -6906,6 +6909,7 @@ function openTermo() {
       : `<div class="termo-ok">👀 Você está vendo como fundadora (admin). As Crias Fundadoras assinam aqui.</div>`;
   $('#layer').innerHTML = `<div class="scrim" data-scrim><div class="sheet termo-sheet" role="dialog" aria-modal="true" aria-label="Termo de parceria das Crias Fundadoras">
     <div class="sh"><h2>Termo de parceria 📝</h2><button type="button" class="iconbtn" data-act="close" aria-label="Fechar">${ic('x')}</button></div>
+    ${ADMIN && !TERMO_LIVE ? '<div class="termo-ok" style="margin:0 0 12px">👀 <b>Prévia:</b> só você está vendo. As Crias Fundadoras ainda não veem o termo.</div>' : ''}
     <div class="termo-b">${termoText()}</div>
     ${foot}
   </div></div>`;
