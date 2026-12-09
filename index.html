@@ -26,7 +26,7 @@ window.CRIAHUB_CONFIG = {
 
 /* atualização automática: quando sai uma versão nova do app, ele recarrega sozinho
    (ao abrir ou voltar pro app, e só se não tiver nenhuma janela aberta por cima). Troque o número a cada versão. */
-window.CRIAHUB_BUILD = '2026-12-09-2035';
+window.CRIAHUB_BUILD = '2026-12-09-2100';
 (function () {
   var busy = false;
   async function check() {
@@ -4897,6 +4897,70 @@ const DREAM_AREAS = [['carreira', 'Carreira', '#420725', '#9C2F5E'], ['dinheiro'
 const DREAM_SUGG = ['Viver só de conteúdo', 'Fechar com a marca dos sonhos', 'Viagem dos sonhos', 'Minha casa', 'Reserva de emergência', 'Equipamento novo', 'Trabalhar de onde eu quiser'];
 const dArea = k => DREAM_AREAS.find(a => a[0] === k) || DREAM_AREAS[6];
 let DR = null; /* sonho aberto no formulário */
+/* Vision Board animado: false = prévia só pra admin. true = todas as creators. */
+var VB_LIVE = false;
+function vbFx() { return VB_LIVE || ADMIN; }
+const VB_QUOTES = [
+  'Quem cria, se organiza. E quem se organiza, realiza.',
+  'Seu sonho não precisa de permissão. Precisa de constância.',
+  'Um vídeo por vez, uma marca por vez, um sonho por vez.',
+  'O que você posta hoje paga o sonho de amanhã.',
+  'Não é sobre saber tudo. É sobre começar e aprender no caminho.',
+  'Você não precisa ser técnica pra crescer. Precisa saber usar o que tem nas mãos.',
+  'Ferramenta certa + constância vale mais que talento parado.',
+  'Cada "não" de marca te deixa mais perto do "sim" certo.',
+  'Sonho com prazo vira meta. Meta com rotina vira conquista.',
+  'A creator que você quer ser já está nos seus rascunhos.',
+  'Devagar também é andando. Só não para.',
+  'Olha pro seu quadro: é por isso que você cria.',
+  'Faz hoje o que a você do futuro vai agradecer.',
+  'Seu Vision Board não é enfeite. É mapa.',
+  'Dinheiro segue quem entrega com consistência.',
+  'Ninguém nasce pronta. A gente fica pronta fazendo.'
+];
+let VB_Q = null;
+function vbQuoteIdx() { if (VB_Q === null) { const d = new Date(); VB_Q = (d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate()) % VB_QUOTES.length; } return VB_Q; }
+function vbQuote(dark) {
+  return `<div class="vb-q${dark ? ' dark' : ''}" aria-live="polite"><span class="vb-sp s1" aria-hidden="true">✦</span><span class="vb-sp s2" aria-hidden="true">✧</span><span class="vb-sp s3" aria-hidden="true">✦</span><span class="vb-sp s4" aria-hidden="true">🍒</span>
+    <span class="vb-ey">Frase do dia</span><p class="vb-t" key="${vbQuoteIdx()}">${esc(VB_QUOTES[vbQuoteIdx()])}</p>
+    <button type="button" class="vb-more" data-vb-next="">Outra frase ✨</button></div>`;
+}
+function vbConfetti() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const box = document.createElement('div'); box.className = 'vb-conf'; box.setAttribute('aria-hidden', 'true');
+  const cols = ['#FF7AA0', '#F4C9D8', '#420725', '#FFD166', '#9C2F5E', '#FFFFFF'];
+  for (let i = 0; i < 70; i++) { const c = document.createElement('i'); c.style.left = Math.random() * 100 + 'vw'; c.style.background = cols[i % cols.length]; c.style.animationDelay = (Math.random() * .6) + 's'; c.style.animationDuration = (1.8 + Math.random() * 1.4) + 's'; c.style.transform = `rotate(${Math.random() * 360}deg)`; box.appendChild(c); }
+  document.body.appendChild(box); setTimeout(() => box.remove(), 3800);
+}
+(() => { const st = document.createElement('style'); st.textContent = `
+.vb-q{position:relative;overflow:hidden;border-radius:22px;padding:22px 20px 18px;margin:0 0 14px;color:#fff;background:linear-gradient(120deg,#420725,#9C2F5E,#E0607E,#420725);background-size:300% 300%;animation:vbGrad 14s ease infinite}
+.vb-q .vb-ey{display:block;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#F4C9D8}
+.vb-q .vb-t{margin:8px 0 14px;font-family:var(--display);font-size:clamp(20px,4.6vw,26px);line-height:1.2;letter-spacing:-.01em;text-wrap:balance;max-width:34ch;animation:vbFade .6s ease both;position:relative}
+.vb-q .vb-more{position:relative;border:0;border-radius:999px;min-height:40px;padding:0 16px;font:inherit;font-weight:800;font-size:13.5px;cursor:pointer;background:rgb(255 255 255 / .18);color:#fff}
+.vb-q .vb-more:hover{background:rgb(255 255 255 / .28)}.vb-q .vb-more:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.vb-sp{position:absolute;color:#F4C9D8;opacity:.7;animation:vbFloat 5s ease-in-out infinite;pointer-events:none}
+.vb-sp.s1{top:14px;right:22px;font-size:20px}.vb-sp.s2{top:56px;right:64px;font-size:14px;animation-delay:1.2s}.vb-sp.s3{bottom:18px;right:30px;font-size:16px;animation-delay:2.4s}.vb-sp.s4{bottom:20px;right:88px;font-size:18px;opacity:.9;animation-delay:.6s}
+.vb-q.dark{max-width:980px;margin:0 auto 16px}
+.vb-prog{margin:-2px 0 14px}.vb-prog .bar{height:10px;border-radius:99px;background:var(--line,#eadde3);overflow:hidden}.vb-prog .bar span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#9C2F5E,#FF7AA0);animation:vbGrow 1.2s cubic-bezier(.2,.7,.2,1) both}
+.vb-prog small{display:block;margin-top:6px;font-size:12.5px;color:var(--muted,#7a6670)}
+.vbfx .dr{animation:vbIn .55s cubic-bezier(.2,.7,.2,1) both;transition:transform .25s ease,box-shadow .25s ease}
+.vbfx .dr:hover{transform:translateY(-4px) rotate(-.4deg);box-shadow:0 14px 28px rgb(66 7 37 / .25)}
+.vbfx .dr img{transition:transform .7s ease}.vbfx .dr:hover img{transform:scale(1.06)}
+.vbfx .dr .shine{position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,rgb(255 255 255 / .28) 50%,transparent 65%);transform:translateX(-120%);pointer-events:none}
+.vbfx .dr:hover .shine{animation:vbShine 1s ease}
+.vbfx .dr.done::after{animation:vbPulse 2.4s ease-in-out infinite}
+.vbfx .dr .why{display:block;font-size:12px;font-style:italic;opacity:.9;margin-top:4px;line-height:1.3}
+.vb-conf{position:fixed;inset:0;pointer-events:none;z-index:400;overflow:hidden}.vb-conf i{position:absolute;top:-12px;width:9px;height:14px;border-radius:2px;animation:vbDrop 2s ease-in forwards}
+@keyframes vbGrad{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+@keyframes vbFade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes vbFloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-8px) rotate(12deg)}}
+@keyframes vbIn{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes vbShine{to{transform:translateX(120%)}}
+@keyframes vbPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+@keyframes vbGrow{from{width:0}}
+@keyframes vbDrop{to{transform:translateY(105vh) rotate(720deg);opacity:.8}}
+@media (prefers-reduced-motion:reduce){.vb-q,.vb-q .vb-t,.vb-sp,.vbfx .dr,.vbfx .dr.done::after,.vb-prog .bar span{animation:none!important}.vbfx .dr:hover{transform:none}.vbfx .dr:hover img{transform:none}}
+`; document.head.appendChild(st); })();
 (() => { const st = document.createElement('style'); st.textContent = `
 .dr-grid{columns:2 170px;column-gap:12px}
 @media (min-width:900px){.dr-grid{columns:3 200px}}
@@ -4922,12 +4986,12 @@ let DR = null; /* sonho aberto no formulário */
 .dr-full .acts button.pri{background:#F4C9D8;color:#420725}
 `; document.head.appendChild(st); })();
 
-function dreamCard(x) {
-  const a = dArea(x.area), bg = `linear-gradient(150deg,${a[2]},${a[3]})`;
-  const cap = `<span class="cap"><b>${esc(x.title)}</b>${x.when ? `<small>${esc(x.when)}</small>` : ''}</span>`;
-  return `<button type="button" class="dr ${x.done ? 'done' : ''}" data-dream-edit="${x.id}" aria-label="${esc(x.title)}${x.done ? ', realizado' : ''}">
+function dreamCard(x, i) {
+  const a = dArea(x.area), bg = `linear-gradient(150deg,${a[2]},${a[3]})`, fx = vbFx();
+  const cap = `<span class="cap"><b>${esc(x.title)}</b>${x.when ? `<small>${esc(x.when)}</small>` : ''}${fx && x.why ? `<span class="why">“${esc(x.why)}”</span>` : ''}</span>`;
+  return `<button type="button"${fx ? ` style="animation-delay:${Math.min(+i || 0, 12) * 70}ms"` : ''} class="dr ${x.done ? 'done' : ''}" data-dream-edit="${x.id}" aria-label="${esc(x.title)}${x.done ? ', realizado' : ''}">
     ${x.img ? `<img src="${esc(x.img)}" alt="" loading="lazy">${cap}` : `<span class="ph" style="background:${bg}">${cap}</span>`}
-    <span class="area">${esc(a[1])}</span>${x.example ? '<span class="ex" style="position:absolute;bottom:10px;right:10px;background:rgb(255 255 255 / .85)">exemplo</span>' : ''}</button>`;
+    ${fx ? '<span class="shine" aria-hidden="true"></span>' : ''}<span class="area">${esc(a[1])}</span>${x.example ? '<span class="ex" style="position:absolute;bottom:10px;right:10px;background:rgb(255 255 255 / .85)">exemplo</span>' : ''}</button>`;
 }
 /* Vision Board na Início: as fotos dos sonhos sempre à vista */
 function homeDreams() {
@@ -4967,10 +5031,12 @@ function vDreams() {
   if (!all.length) return `<div class="empty"><strong>Seu Vision Board começa aqui</strong>Coloque uma imagem pra cada sonho: a viagem, a casa, a marca que você quer fechar. Ver todo dia lembra por que você está criando.
     <div class="chips" style="justify-content:center;margin-top:12px">${DREAM_SUGG.map(t => `<button type="button" class="chip" data-dream-new="${esc(t)}">${esc(t)}</button>`).join('')}</div>
     <span class="sub" style="display:block;margin-top:12px;font-style:italic">Ex.: "Viagem pra Lisboa" com uma foto da cidade, pra julho de 2027.</span></div>`;
-  return `<div class="stats"><div class="stat"><div class="l">Sonhos no quadro</div><div class="v">${open.length}</div></div><div class="stat"><div class="l">Realizados</div><div class="v">${done.length}</div></div></div>
+  const fx = vbFx(), pct = all.length ? Math.round(done.length / all.length * 100) : 0;
+  return `${fx ? vbQuote() : ''}<div class="stats"><div class="stat"><div class="l">Sonhos no quadro</div><div class="v">${open.length}</div></div><div class="stat"><div class="l">Realizados</div><div class="v">${done.length}</div></div></div>
+  ${fx ? `<div class="vb-prog"><div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Sonhos realizados"><span style="width:${Math.max(pct, 3)}%"></span></div><small>${done.length ? `${pct}% dos seus sonhos já viraram realidade 🎉` : 'O primeiro sonho realizado vai pintar essa barra 🍒'}</small></div>` : ''}
   <div class="dr-tools"><button class="btn sm soft" data-dream-full="">Ver em tela cheia</button><button class="btn sm ghost" data-dream-png="">Baixar como imagem</button></div>
-  ${open.length ? `<div class="dr-grid">${open.map(dreamCard).join('')}</div>` : '<div class="empty"><strong>Todos realizados! 🎉</strong>Que tal sonhar o próximo?</div>'}
-  ${done.length ? `<section class="section"><div class="row-h"><h2>Realizados</h2></div><div class="dr-grid">${done.map(dreamCard).join('')}</div></section>` : ''}`;
+  ${open.length ? `<div class="dr-grid${fx ? ' vbfx' : ''}">${open.map(dreamCard).join('')}</div>` : '<div class="empty"><strong>Todos realizados! 🎉</strong>Que tal sonhar o próximo?</div>'}
+  ${done.length ? `<section class="section"><div class="row-h"><h2>Realizados</h2></div><div class="dr-grid${fx ? ' vbfx' : ''}">${done.map(dreamCard).join('')}</div></section>` : ''}`;
 }
 function openDream(id, title) {
   const x = id ? S.data.dreams.find(d => d.id === id) : { area: 'carreira', title: title || '' }; if (!x) return;
@@ -5008,7 +5074,7 @@ function shrinkImg(file) {
 function dreamFull() {
   const all = [...S.data.dreams.filter(x => !x.done), ...S.data.dreams.filter(x => x.done)];
   const el = document.createElement('div'); el.className = 'dr-full'; el.id = 'dreamFull'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Vision Board');
-  el.innerHTML = `<div class="dr-top"><h2>Vision Board${S.profile.name ? ` <em>de ${esc(S.profile.name)}</em>` : ''}</h2><div class="acts"><button class="pri" data-dream-png="">Baixar imagem</button><button data-dream-fullclose="">Fechar</button></div></div><div class="dr-grid">${all.map(dreamCard).join('')}</div>`;
+  el.innerHTML = `<div class="dr-top"><h2>Vision Board${S.profile.name ? ` <em>de ${esc(S.profile.name)}</em>` : ''}</h2><div class="acts"><button class="pri" data-dream-png="">Baixar imagem</button><button data-dream-fullclose="">Fechar</button></div></div>${vbFx() ? vbQuote(true) : ''}<div class="dr-grid${vbFx() ? ' vbfx' : ''}">${all.map(dreamCard).join('')}</div>`;
   document.body.appendChild(el); document.body.style.overflow = 'hidden'; el.querySelector('[data-dream-fullclose]').focus();
 }
 function dreamFullClose() { document.getElementById('dreamFull')?.remove(); document.body.style.overflow = ''; }
@@ -5049,10 +5115,11 @@ async function dreamPng() {
   toast('Imagem salva! Dá pra usar de papel de parede 💗');
 }
 document.addEventListener('click', async e => {
-  const t = e.target.closest && e.target.closest('[data-dream-new],[data-dream-edit],[data-dream-full],[data-dream-fullclose],[data-dream-png],[data-dream-del],[data-dream-noimg]'); if (!t) return;
+  const t = e.target.closest && e.target.closest('[data-dream-new],[data-dream-edit],[data-dream-full],[data-dream-fullclose],[data-dream-png],[data-dream-del],[data-dream-noimg],[data-vb-next]'); if (!t) return;
   e.stopImmediatePropagation(); e.preventDefault(); const d = t.dataset;
   if (d.dreamNew !== undefined) { closeForm(); openDream('', d.dreamNew); return; }
   if (d.dreamEdit) { dreamFullClose(); openDream(d.dreamEdit); return; }
+  if (d.vbNext !== undefined) { VB_Q = (vbQuoteIdx() + 1 + Math.floor(Math.random() * (VB_QUOTES.length - 1))) % VB_QUOTES.length; document.querySelectorAll('.vb-q').forEach(q => { const p = q.querySelector('.vb-t'); if (p) { p.textContent = VB_QUOTES[VB_Q]; p.style.animation = 'none'; void p.offsetWidth; p.style.animation = ''; } }); return; }
   if (d.dreamFull !== undefined) { dreamFull(); return; }
   if (d.dreamFullclose !== undefined) { dreamFullClose(); return; }
   if (d.dreamPng !== undefined) { dreamPng(); return; }
@@ -5072,6 +5139,7 @@ document.addEventListener('submit', async e => {
   const done = !!(f.elements.done && f.elements.done.checked);
   const obj = { ...old, id: DR.id || newId(), title: title.slice(0, 80), area: f.elements.area.value, when: f.elements.when.value.trim().slice(0, 40), why: f.elements.why.value.trim().slice(0, 240), goalId: f.elements.goalId ? f.elements.goalId.value : (old.goalId || ''), img: DR.img || '', done, doneAt: done ? (old.doneAt || today()) : '', created: old.created || new Date().toISOString() };
   closeForm(); await put('dreams', obj);
+  if (done && !old.done && vbFx()) vbConfetti();
   toast(done && !old.done ? 'Sonho realizado! Que orgulho 🎉' : old.id ? 'Sonho atualizado' : 'Sonho no quadro ✨');
 }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('dreamFull')) dreamFullClose(); });
