@@ -26,7 +26,7 @@ window.CRIAHUB_CONFIG = {
 
 /* atualização automática: quando sai uma versão nova do app, ele recarrega sozinho
    (ao abrir ou voltar pro app, e só se não tiver nenhuma janela aberta por cima). Troque o número a cada versão. */
-window.CRIAHUB_BUILD = '2026-12-09-2350';
+window.CRIAHUB_BUILD = '2026-12-10-0030';
 (function () {
   var busy = false;
   async function check() {
@@ -2569,6 +2569,7 @@ function obRender() {
   let body = '';
   if (o.i === 0) body = `<h2>Oi! Vamos deixar o CriaHub do seu jeito</h2><p>3 perguntas rápidas. Dá pra mudar tudo depois em Ajustes.</p>
     <label class="ob-f">Como quer ser chamada?<input type="text" id="ob_name" value="${esc(o.name)}" placeholder="Seu nome" autocomplete="given-name"></label>
+    <div class="ob-q">Você é <small>pra deixar as cores e as mensagens do seu jeito</small></div><div class="ob-days">${[['f', 'Mulher'], ['m', 'Homem'], ['x', 'Prefiro não dizer']].map(([k, l]) => `<button type="button" class="chip" data-obgen="${k}" aria-pressed="${o.gen === k}">${l}</button>`).join('')}</div>
     <label class="ob-f">Seu @ do Instagram <small>opcional</small><input type="text" id="ob_ig" value="${esc(o.ig ? '@' + o.ig : '')}" placeholder="@seuperfil" autocomplete="off" autocapitalize="none"></label>
     <div class="ob-q">Como você trabalha hoje? <small>pode marcar mais de um</small></div><div class="ob-opts">${OB_KINDS.map(([k, l, d]) => opt('data-obkind', k, l, d, o.kinds.includes(k))).join('')}</div>`;
   else if (o.i === 1) body = `<h2>Você tem outro trabalho?</h2><p>Assim eu deixo gravar e editar pros seus dias livres.</p>
@@ -2584,10 +2585,11 @@ function obRender() {
 function obRead() { const n = $('#ob_name'), l = $('#ob_label'), g = $('#ob_ig'); if (g) OB.ig = igClean(g.value); if (n) OB.name = n.value.trim(); if (l) OB.label = l.value.trim(); }
 async function obFinish(skip) {
   const o = OB; OB = null; document.getElementById('ob')?.remove();
-  if (skip) { await saveProfile({ onboarded: o.keep ? 'antes' : today(), ...(o.name ? { name: o.name } : {}), ...(o.ig ? { ig: o.ig } : {}) }); return; }
+  if (skip) { await saveProfile({ onboarded: o.keep ? 'antes' : today(), ...(o.name ? { name: o.name } : {}), ...(o.ig ? { ig: o.ig } : {}), ...(o.gen ? { gen: o.gen } : {}) }); return; }
   const patch = { onboarded: o.keep ? 'antes' : today(), ...((o.niches || []).length ? { niches: o.niches } : {}), obKinds: o.kinds, obFocus: o.focus, tools: toolsFor(o.kinds, o.focus), ...(o.keep ? {} : { fronts: o.kinds.includes('canvas') ? ['UGC', 'UGC Tech Canvas'] : ['UGC'] }) };
   if (o.name) patch.name = o.name;
   if (o.ig) patch.ig = o.ig;
+  if (o.gen) patch.gen = o.gen;
   if (o.work === 'sim' && o.days.length) Object.assign(patch, { workMode: 'semana', workDays: o.days, workLabel: o.label || 'outro trabalho' });
   await saveProfile(patch);
   S.tab = 'inicio'; render(); window.scrollTo(0, 0);
@@ -3625,6 +3627,11 @@ function vBadges() {
    Cada conquista vira uma medalha 3D que entra girando, com brilho e confete, e dá pra postar no story.
    CQ_LIVE = false: só a admin vê (prévia). true: todas as creators. */
 var CQ_LIVE = false;
+/* creator homem: animações e Vision Board em azul em vez de rosa */
+const isMan = () => S.profile.gen === 'm';
+const CQ_PAL = () => isMan()
+  ? { bg: ['#FFFFFF', '#EAF2FB', '#CFE0F5'], rim: ['#EAF4FF', '#4FA3FF', '#1E3A5F', '#BFD6F2'], face: ['#2F5B8F', '#1E3A5F', '#0E1726'], ey: '#2F6FB5', h: '#0E1726', p: '#3E5878', conf: ['#4FA3FF', '#BFD6F2', '#FFD166', '#1E3A5F'] }
+  : { bg: ['#FFFFFF', '#FCE9F0', '#F4C9D8'], rim: ['#FFE3EC', '#FF7AA0', '#9C2F5E', '#F4C9D8'], face: ['#7A1748', '#420725', '#2A0418'], ey: '#9C2F5E', h: '#420725', p: '#7A3A55', conf: ['#FF7AA0', '#F4C9D8', '#FFD166', '#9C2F5E'] };
 function cqFx() { return CQ_LIVE || ADMIN; }
 const CQ_IC = { marca1: '🤝', gringa: '🌎', pago1: '💸', v10: '🎬', v50: '🏆', k10: '💰', k50: '💎', lic1: '🔁', lic5: '♻️', agua30: '💧', hab7: '🔥', semana: '📅', meta1: '🎯', brief1: '📝', check3: '✅', kit: '📸' };
 const cqQ = [];
@@ -3633,45 +3640,97 @@ function cqUnlock(id, replay) { cqQ.push({ id, replay }); if (cqQ.length === 1) 
 function cqShow() {
   const q = cqQ[0]; if (!q) return; const b = BADGES.find(x => x[0] === q.id); if (!b) { cqQ.shift(); cqShow(); return; }
   const have = S.profile.badges || {}, n = BADGES.filter(x => have[x[0]]).length, when = have[q.id] ? fmtD(have[q.id]) : '';
-  const el = document.createElement('div'); el.className = 'cq'; el.id = 'cqLayer'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Conquista: ' + b[1]);
-  el.innerHTML = `<div class="cq-rays" aria-hidden="true"></div><div class="cq-burst" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i style="--a:${i * 15}deg;--d:${120 + (i % 4) * 40}px;background:${['#FF7AA0', '#F4C9D8', '#FFD166', '#9C2F5E'][i % 4]};animation-delay:${0.9 + (i % 6) * 0.03}s"></i>`).join('')}</div>
+  const el = document.createElement('div'); el.className = 'cq' + (isMan() ? ' m' : ''); el.id = 'cqLayer'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Conquista: ' + b[1]);
+  el.innerHTML = `<div class="cq-rays" aria-hidden="true"></div><div class="cq-burst" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i style="--a:${i * 15}deg;--d:${120 + (i % 4) * 40}px;background:${CQ_PAL().conf[i % 4]};animation-delay:${0.9 + (i % 6) * 0.03}s"></i>`).join('')}</div>
     <div class="cq-in"><span class="cq-ey">${q.replay ? 'sua conquista' : 'conquista desbloqueada'}</span>
       <div class="cq-stage">${cqMedal(q.id, true)}</div>
       <h2>${esc(b[1])}</h2><p>${esc(b[2])}</p>
       <div class="cq-meta">${when ? `<span>${when}</span>` : ''}<span>${n} de ${BADGES.length} conquistas</span></div>
-      <div class="cq-acts"><button type="button" class="pri" data-cq="share">Postar no story</button><button type="button" data-cq="ok">${q.replay ? 'Fechar' : 'Que orgulho! 💗'}</button></div></div>`;
+      <div class="cq-acts"><button type="button" class="pri" data-cq="share">Postar no story 🎬</button><button type="button" data-cq="ok">${q.replay ? 'Fechar' : isMan() ? 'Que orgulho! 💙' : 'Que orgulho! 💗'}</button></div></div>`;
   document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('on'));
   setTimeout(() => el.querySelector('[data-cq="ok"]')?.focus(), 60);
 }
 function cqClose() { const el = document.getElementById('cqLayer'); if (el) { el.classList.remove('on'); setTimeout(() => el.remove(), 350); } cqQ.shift(); if (cqQ.length) setTimeout(cqShow, 420); }
+/* imagem e vídeo pro story: a mesma animação do app (medalha girando, raios, confete, brilho), em 1080x1920 */
+function cqDrawer(id) {
+  const b = BADGES.find(x => x[0] === id); if (!b) return null;
+  const W = 1080, H = 1920, cx = W / 2, cy = 760, R = 250;
+  const disp = '"Bricolage Grotesque", system-ui, sans-serif', body = 'Manrope, system-ui, sans-serif', emo = '200px system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji"';
+  const ease = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3), clamp = x => Math.min(1, Math.max(0, x));
+  const P = CQ_PAL(), conf = Array.from({ length: 28 }, (_, i) => ({ a: i * (Math.PI * 2 / 28), d: 260 + (i % 4) * 70, c: P.conf[i % 4], s: 14 + (i % 3) * 5 }));
+  const txt = (g, s, x, y, a, dy) => { if (a <= 0) return; g.globalAlpha = a; g.fillText(s, x, y + (1 - a) * (dy || 24)); g.globalAlpha = 1; };
+  return (g, t) => {
+    const bg = g.createRadialGradient(cx, cy, 60, cx, cy, 1150); bg.addColorStop(0, P.bg[0]); bg.addColorStop(.45, P.bg[1]); bg.addColorStop(1, P.bg[2]); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    const ra = clamp((t - .5) / 1);
+    if (ra > 0) { g.save(); g.translate(cx, cy); g.rotate(t * 0.16); g.globalAlpha = .45 * ra; g.fillStyle = '#FFFFFF'; for (let i = 0; i < 24; i++) { g.rotate(Math.PI / 12); g.beginPath(); g.moveTo(0, 0); g.lineTo(-38, -1000); g.lineTo(38, -1000); g.closePath(); g.fill(); } g.restore(); g.globalAlpha = 1; }
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    g.fillStyle = P.ey; g.font = `800 30px ${body}`; txt(g, 'CONQUISTA DESBLOQUEADA', cx, 330, clamp((t - .2) / .6));
+    /* medalha: cai girando 3 voltas e assenta */
+    const p = clamp((t - .25) / 1.5), e = ease(p), y = cy - (1 - e) * 1100 + Math.sin(p * Math.PI) * 18, ang = e * Math.PI * 6, sx = Math.max(0.04, Math.abs(Math.cos(ang))), front = Math.cos(ang) >= 0;
+    if (p > 0) {
+      g.save(); g.translate(cx, y); g.scale(sx, 1);
+      g.shadowColor = isMan() ? 'rgba(14,23,38,.45)' : 'rgba(66,7,37,.45)'; g.shadowBlur = 60; g.shadowOffsetY = 30;
+      const rim = g.createLinearGradient(-R, -R, R, R); rim.addColorStop(0, P.rim[0]); rim.addColorStop(.35, P.rim[1]); rim.addColorStop(.6, P.rim[2]); rim.addColorStop(1, P.rim[3]);
+      g.fillStyle = rim; g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.fill(); g.shadowColor = 'transparent';
+      const face = g.createRadialGradient(-60, -70, 20, 0, 0, R); face.addColorStop(0, P.face[0]); face.addColorStop(.6, P.face[1]); face.addColorStop(1, P.face[2]);
+      g.fillStyle = face; g.beginPath(); g.arc(0, 0, R - 34, 0, Math.PI * 2); g.fill();
+      if (front) { g.font = emo; g.textBaseline = 'middle'; g.fillText(CQ_IC[id] || '⭐', 0, 12); g.textBaseline = 'alphabetic'; }
+      /* brilho passando */
+      const sh = ((t - 1.9) % 2.6) / 1.1;
+      if (t > 1.9 && sh >= 0 && sh <= 1) { g.save(); g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.clip(); const x0 = -R * 1.6 + sh * R * 3.2, lg = g.createLinearGradient(x0 - 120, 0, x0 + 120, 0); lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(.5, 'rgba(255,255,255,.55)'); lg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = lg; g.fillRect(-R, -R, R * 2, R * 2); g.restore(); }
+      g.restore();
+    }
+    /* confete */
+    const cp = clamp((t - 1.15) / 1.2);
+    if (cp > 0 && cp < 1) conf.forEach(c => { const d = ease(cp) * c.d, a = 1 - cp; g.save(); g.globalAlpha = a; g.translate(cx + Math.sin(c.a) * (R + d - 200), cy - Math.cos(c.a) * (R + d - 200)); g.rotate(cp * 6 + c.a); g.fillStyle = c.c; g.fillRect(-c.s / 2, -c.s / 2, c.s, c.s * .7); g.restore(); });
+    g.fillStyle = P.h; g.font = `800 92px ${disp}`; txt(g, b[1], cx, 1160, clamp((t - 1.5) / .6), 40);
+    g.fillStyle = P.p; g.font = `600 38px ${body}`; txt(g, b[2], cx, 1230, clamp((t - 1.7) / .6));
+    if (S.profile.name) { g.fillStyle = P.ey; g.font = `800 40px ${disp}`; txt(g, S.profile.name, cx, 1330, clamp((t - 1.9) / .6)); }
+    g.fillStyle = P.h; g.font = `800 52px ${disp}`; g.fillText('criahub', cx, H - 150); g.fillStyle = P.p; g.font = `600 28px ${body}`; g.fillText('quem cria, se organiza. · @criahubapp', cx, H - 100);
+  };
+}
+async function cqFonts() { try { await Promise.all(['800 64px "Bricolage Grotesque"', '700 30px Manrope'].map(f => document.fonts.load(f))); } catch (_) {} }
+async function cqSendFile(blob, name, title) {
+  const file = new File([blob], name, { type: blob.type });
+  try { if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title }); return true; } } catch (e) { if (e && e.name === 'AbortError') return true; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  return false;
+}
 async function cqPng(id) {
-  const b = BADGES.find(x => x[0] === id); if (!b) return;
-  try { await Promise.all(['800 64px "Bricolage Grotesque"', '700 30px Manrope'].map(f => document.fonts.load(f))); } catch (_) {}
-  const W = 1080, H = 1920, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
-  const disp = '"Bricolage Grotesque", system-ui, sans-serif', body = 'Manrope, system-ui, sans-serif';
-  const bg = g.createRadialGradient(W / 2, 760, 80, W / 2, 760, 1100); bg.addColorStop(0, '#FCE9F0'); bg.addColorStop(1, '#F4C9D8'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  for (let i = 0; i < 24; i++) { g.save(); g.translate(W / 2, 760); g.rotate(i * Math.PI / 12); g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.moveTo(0, 0); g.lineTo(-40, -900); g.lineTo(40, -900); g.closePath(); g.fill(); g.restore(); }
-  const cx = W / 2, cy = 760, R = 250;
-  const rim = g.createLinearGradient(cx - R, cy - R, cx + R, cy + R); rim.addColorStop(0, '#FFE3EC'); rim.addColorStop(.35, '#FF7AA0'); rim.addColorStop(.6, '#9C2F5E'); rim.addColorStop(1, '#F4C9D8');
-  g.fillStyle = rim; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
-  const face = g.createLinearGradient(cx, cy - R, cx, cy + R); face.addColorStop(0, '#5A0B33'); face.addColorStop(1, '#2A0418'); g.fillStyle = face; g.beginPath(); g.arc(cx, cy, R - 34, 0, Math.PI * 2); g.fill();
-  g.font = '200px system-ui, "Apple Color Emoji", "Segoe UI Emoji"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(CQ_IC[id] || '⭐', cx, cy + 10);
-  g.textBaseline = 'alphabetic';
-  g.fillStyle = '#9C2F5E'; g.font = `800 30px ${body}`; g.fillText('CONQUISTA DESBLOQUEADA', cx, 330);
-  g.fillStyle = '#420725'; g.font = `800 92px ${disp}`; g.fillText(b[1], cx, 1160);
-  g.fillStyle = '#7A3A55'; g.font = `600 38px ${body}`; g.fillText(b[2], cx, 1230);
-  if (S.profile.name) { g.fillStyle = '#9C2F5E'; g.font = `800 40px ${disp}`; g.fillText(S.profile.name, cx, 1330); }
-  g.fillStyle = '#420725'; g.font = `800 52px ${disp}`; g.fillText('criahub', cx, H - 150); g.fillStyle = '#7A3A55'; g.font = `600 28px ${body}`; g.fillText('quem cria, se organiza. · @criahubapp', cx, H - 100);
+  const draw = cqDrawer(id); if (!draw) return; await cqFonts();
+  const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; draw(c.getContext('2d'), 6);
   const blob = await new Promise(r => c.toBlob(r, 'image/png')); if (!blob) { toast('Não consegui montar a imagem.'); return; }
-  const file = new File([blob], `conquista-${id}.png`, { type: 'image/png' });
-  try { if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: b[1] }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800);
-  toast('Imagem salva! Posta no story e marca @criahubapp 🍒');
+  if (!(await cqSendFile(blob, `conquista-${id}.png`, 'Minha conquista no CriaHub'))) toast('Imagem salva! Posta no story e marca @criahubapp 🍒');
+}
+function cqVideoType() {
+  if (typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream) return '';
+  return ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4'].find(t => { try { return MediaRecorder.isTypeSupported(t); } catch (_) { return false; } }) || '';
+}
+/* grava a animação de verdade (5 s, 30 quadros por segundo) e manda pro story; sem suporte a vídeo, vai a imagem */
+async function cqShare(id, btn) {
+  const type = cqVideoType();
+  if (!type) { await cqPng(id); return; }
+  const draw = cqDrawer(id); if (!draw) return; await cqFonts();
+  const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const g = c.getContext('2d');
+  const old = btn ? btn.textContent : ''; if (btn) { btn.disabled = true; btn.textContent = 'Gravando o vídeo… 🎬'; }
+  try {
+    draw(g, 0);
+    const stream = c.captureStream(30), rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8000000 }), parts = [];
+    rec.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
+    const done = new Promise(r => rec.onstop = r);
+    rec.start(250); const t0 = performance.now(), DUR = 5200;
+    await new Promise(res => { const step = () => { const t = (performance.now() - t0) / 1000; draw(g, t); if (t * 1000 < DUR) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
+    rec.stop(); await done; stream.getTracks().forEach(tr => tr.stop());
+    const blob = new Blob(parts, { type: type.split(';')[0] });
+    if (!blob.size) throw new Error('vazio');
+    if (!(await cqSendFile(blob, `conquista-${id}.mp4`, 'Minha conquista no CriaHub'))) toast('Vídeo salvo! Posta no story e marca @criahubapp 🍒');
+  } catch (_) { await cqPng(id); }
+  finally { if (btn) { btn.disabled = false; btn.textContent = old; } }
 }
 function cqShelf() {
   const have = S.profile.badges || {}, got = BADGES.filter(b => have[b[0]]).length;
   return `<div class="cq-shelf-h"><b>${got} de ${BADGES.length} medalhas</b><span>Toque numa medalha pra ver de novo e postar no story</span></div>
-  <div class="cq-shelf">${BADGES.map(([id, n, d]) => have[id]
+  <div class="cq-shelf${isMan() ? ' m' : ''}">${BADGES.map(([id, n, d]) => have[id]
     ? `<button type="button" class="cq-slot on" data-cq-open="${id}" aria-label="${esc(n)}, conquistada em ${fmtD(have[id])}">${cqMedal(id)}<b>${esc(n)}</b><small>${fmtD(have[id])}</small></button>`
     : `<div class="cq-slot"><span class="cq-medal off"><span class="cq-rim"></span><span class="cq-face"><span class="cq-ic">?</span></span></span><b>${esc(n)}</b><small>${esc(d)}</small></div>`).join('')}</div>`;
 }
@@ -3680,7 +3739,7 @@ document.addEventListener('click', async e => {
   e.stopImmediatePropagation(); e.preventDefault();
   if (t.dataset.cqOpen) { cqUnlock(t.dataset.cqOpen, true); return; }
   if (t.dataset.cq === 'ok') cqClose();
-  else if (t.dataset.cq === 'share') { const q = cqQ[0]; if (q) await cqPng(q.id); }
+  else if (t.dataset.cq === 'share') { const q = cqQ[0]; if (q) await cqShare(q.id, t); }
 }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('cqLayer')) cqClose(); });
 (() => { const st = document.createElement('style'); st.textContent = `
@@ -3714,6 +3773,11 @@ button.cq-slot{cursor:pointer;transition:transform .2s ease}button.cq-slot:hover
 .cq-slot b{font-size:13px;line-height:1.2}.cq-slot small{font-size:11.5px;color:var(--muted);line-height:1.3}
 .cq-slot.on .cq-medal{animation:cqFloat 4s ease-in-out infinite}
 .cq-medal.off{filter:grayscale(1);opacity:.35}.cq-medal.off .cq-ic{font-size:26px;color:#fff;font-weight:800}
+.cq.m{color:#0E1726;background:radial-gradient(70% 50% at 50% 38%,#FFFFFF 0%,#EAF2FB 45%,#CFE0F5 100%)}
+.cq.m .cq-ey{color:#2F6FB5}.cq.m h2{color:#0E1726}.cq.m p{color:#3E5878}.cq.m .cq-acts button{color:#0E1726;border-color:rgba(14,23,38,.14)}.cq.m .cq-acts .pri{background:#1E3A5F;color:#fff;box-shadow:0 12px 28px -10px rgba(14,23,38,.55)}
+.cq.m .cq-rim,.cq-shelf.m .cq-rim{background:conic-gradient(from 210deg,#EAF4FF,#4FA3FF,#1E3A5F,#BFD6F2,#FFFFFF,#4FA3FF,#EAF4FF);box-shadow:0 18px 40px -12px rgba(14,23,38,.5),inset 0 0 0 2px rgba(255,255,255,.6)}
+.cq.m .cq-face,.cq-shelf.m .cq-face{background:radial-gradient(circle at 35% 30%,#2F5B8F 0%,#1E3A5F 55%,#0E1726 100%)}
+.cq.m button:focus-visible{outline-color:#4FA3FF}
 @keyframes cqUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @keyframes cqFade{to{opacity:1}}
 @keyframes cqSpin{to{transform:rotate(360deg)}}
@@ -4476,6 +4540,7 @@ function openSettings() {
     <div class="field"><label>Seu aniversário <span class="hint" style="display:inline;margin:0">(dia e mês)</span></label><div class="bd-sel">${bdSelects('s_bd', S.profile.bday)}</div></div>
     </div></details>
     <details class="set-g"><summary><span class="set-i">🎨</span><span><b>Aparência</b><small>Claro ou escuro e a cor do app</small></span></summary><div class="set-b">
+    <div class="field"><label>Você é</label><div class="chips">${[['f', 'Mulher'], ['m', 'Homem'], ['x', 'Prefiro não dizer']].map(([k, l]) => `<button type="button" class="chip" data-genset="${k}" aria-pressed="${(S.profile.gen || '') === k}">${l}</button>`).join('')}</div><span class="hint">Muda as cores das comemorações e do Vision Board.</span></div>
     <div class="field"><label>Aparência</label><div class="chips">${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([k, l]) => `<button type="button" class="chip" data-themeset="${k}" aria-pressed="${themePref() === k}">${l}</button>`).join('')}</div></div>
     <div class="field"><label>Cor do app <span class="sw-name" id="sw_name">${esc(colorName(cur))}</span></label>
       ${COLOR_FAMS.map(([fam, a]) => `<div class="sw-fam"><span>${fam}</span><div class="swatches">${a.map(([n, c]) => `<button type="button" class="sw" style="background:${c}" data-color="${c}" data-cname="${esc(n)}" aria-label="${esc(n)}" title="${esc(n)}" aria-pressed="${cur === c.toLowerCase()}"></button>`).join('')}</div></div>`).join('')}
@@ -4684,6 +4749,7 @@ Regras: português do Brasil; no máximo ${PKM.tone === 'direta' ? 70 : 130} pal
   if (d.act === 'stepshide') { await saveProfile({ stepsHidden: true }); toast('Escondido. Dá pra ver tudo em Ajustes.'); return; }
   if (d.ob) { obRead(); if (d.ob === 'next') { OB.i++; obRender(); } else if (d.ob === 'back') { OB.i--; obRender(); } else if (d.ob === 'skip') await obFinish(true); else if (d.ob === 'finish') await obFinish(false); return; }
   if (d.obkind) { obRead(); const k = d.obkind, a = OB.kinds; OB.kinds = a.includes(k) ? a.filter(x => x !== k) : [...a, k]; obRender(); return; }
+  if (d.obgen) { obRead(); OB.gen = d.obgen; obRender(); return; }
   if (d.obwork) { obRead(); OB.work = d.obwork; obRender(); return; }
   if (d.obday) { obRead(); const n = +d.obday; OB.days = OB.days.includes(n) ? OB.days.filter(x => x !== n) : [...OB.days, n]; obRender(); return; }
   if (d.obfocus) { obRead(); OB.focus = d.obfocus; obRender(); return; }
@@ -4807,6 +4873,7 @@ Regras: português do Brasil; no máximo ${PKM.tone === 'direta' ? 70 : 130} pal
   if (d.color) { document.querySelectorAll('.sw').forEach(s => s.setAttribute('aria-pressed', s === t)); $('#s_color').value = d.color; const nm = $('#sw_name'); if (nm) nm.textContent = d.cname || colorName(d.color); document.documentElement.style.setProperty('--accent', d.color); return; }
   if (d.act === 'settings') { openSettings(); return; }
   if (d.act === 'toggletheme') { await setTheme(isDark() ? 'light' : 'dark'); return; }
+  if (d.genset) { document.querySelectorAll('[data-genset]').forEach(b => b.setAttribute('aria-pressed', b === t)); await saveProfile({ gen: d.genset }); toast(d.genset === 'm' ? 'Pronto! Suas comemorações agora são em azul 💙' : 'Pronto! Salvo 💗'); return; }
   if (d.themeset) { document.querySelectorAll('[data-themeset]').forEach(b => b.setAttribute('aria-pressed', b === t)); await setTheme(d.themeset); return; }
   if (d.act === 'close') { const wp = sheet?.col === 'weekplan' && S.wp; closeForm(); applyAccent(); if (wp) { S.wp = null; toast(`${wp.nDel} entrega${wp.nDel === 1 ? ' criada' : 's criadas'} na Agenda. A semana não foi salva na rotina.`); } return; }
   if (d.act === 'examples') { await loadExamples(); return; }
@@ -5068,11 +5135,16 @@ const VB_QUOTES = [
   'Você é a CEO da sua própria história.'
 ];
 let VB_Q = null;
+/* frase no masculino pra quem se cadastrou como homem */
+function vbQ() {
+  const q = VB_QUOTES[vbQuoteIdx()]; if (S.profile.gen !== 'm') return q;
+  return q.replace(/atrasada/g, 'atrasado').replace(/pronta/g, 'pronto').replace(/ser técnica/g, 'ser técnico').replace(/a CEO/g, 'o CEO').replace(/A creator que você/g, 'O creator que você').replace(/a você do futuro/g, 'você no futuro').replace(/A creator organizada/g, 'O creator organizado');
+}
 /* uma frase por dia: conta os dias desde 1/1/2026, então nunca repete em dias seguidos e só volta a repetir depois de passar por todas */
 function vbQuoteIdx() { if (VB_Q === null) { const d = new Date(), n = Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 0, 1)) / 864e5); VB_Q = ((n % VB_QUOTES.length) + VB_QUOTES.length) % VB_QUOTES.length; } return VB_Q; }
 function vbQuote(dark) {
   return `<div class="vb-q${dark ? ' dark' : ''}" aria-live="polite"><span class="vb-sp s1" aria-hidden="true">✦</span><span class="vb-sp s2" aria-hidden="true">✧</span><span class="vb-sp s3" aria-hidden="true">✦</span><span class="vb-sp s4" aria-hidden="true">🍒</span>
-    <span class="vb-ey">Frase do dia</span><p class="vb-t" key="${vbQuoteIdx()}">${esc(VB_QUOTES[vbQuoteIdx()])}</p>
+    <span class="vb-ey">Frase do dia</span><p class="vb-t" key="${vbQuoteIdx()}">${esc(vbQ())}</p>
     <button type="button" class="vb-more" data-vb-next="">Outra frase ✨</button></div>`;
 }
 function vbConfetti() {
@@ -5144,9 +5216,9 @@ let VB_RETURN = false, VB_PANEL = false, VB_3D = false;
 const VB = { i: -1, list: [], t: null, paused: false };
 const vbReduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const VB_SLIDE_MS = 7000;
-const VB_THEMES = [['galeria', 'Galeria', '#FBF7F5', '#F4C9D8'], ['noite', 'Noite', '#14060D', '#9C2F5E'], ['rosa', 'Rosa', '#FCE8EF', '#E0607E']];
+const VB_THEMES = [['galeria', 'Galeria', '#FBF7F5', '#F4C9D8'], ['noite', 'Noite', '#14060D', '#9C2F5E'], ['rosa', 'Rosa', '#FCE8EF', '#E0607E'], ['oceano', 'Oceano', '#F3F7FB', '#2F6FB5'], ['azul', 'Azul noite', '#0E1726', '#4FA3FF']];
 const VB_FRAMES = [['moldura', 'Moldura'], ['polaroid', 'Polaroid'], ['arco', 'Arco']];
-const vbTheme = () => VB_THEMES.some(t => t[0] === S.profile.vbTheme) ? S.profile.vbTheme : 'galeria';
+const vbTheme = () => VB_THEMES.some(t => t[0] === S.profile.vbTheme) ? S.profile.vbTheme : (S.profile.gen === 'm' ? 'oceano' : 'galeria');
 const vbFrame = () => VB_FRAMES.some(t => t[0] === S.profile.vbFrame) ? S.profile.vbFrame : 'moldura';
 const VB_MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 /* "julho de 2027", "Dezembro 2027", "2028" ou "07/2027" viram uma data pra contagem regressiva */
@@ -5204,7 +5276,7 @@ function vbIntro() {
   const pics = VB.list.filter(x => x.img).slice(0, 5);
   d.innerHTML = `<div class="vbc-fan" aria-hidden="true">${pics.map((x, k) => `<span style="--k:${k - (pics.length - 1) / 2}"><img src="${esc(x.img)}" alt=""></span>`).join('')}</div>
     <span class="vbc-ey">o futuro de</span><h1 class="vbc-ttl">${first}</h1>
-    <p class="vbc-q">${esc(VB_QUOTES[vbQuoteIdx()])}</p>
+    <p class="vbc-q">${esc(vbQ())}</p>
     <span class="vbc-hint">${VB.list.length ? 'toque pra ver' : ''}</span>`;
   stage.appendChild(d);
   clearTimeout(VB.t);
@@ -5259,7 +5331,7 @@ function vbGrid() {
   const ios3d = typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function' && !VB_3D;
   const gw = document.createElement('div'); gw.className = 'vbc-gw';
   gw.innerHTML = `<div class="vbc-gh"><span class="vbc-ey">galeria dos sonhos${first ? ' de ' + first : ''}</span><h2>${VB.list.length} sonho${VB.list.length > 1 ? 's' : ''}${done ? ` · ${done} realizado${done > 1 ? 's' : ''}` : ''}</h2>
-    <p class="vbc-q2">${esc(VB_QUOTES[vbQuoteIdx()])}</p>
+    <p class="vbc-q2">${esc(vbQ())}</p>
     ${ios3d ? '<div class="vbc-tools"><button type="button" data-vbc="3d">✨ Ativar efeito 3D</button></div>' : ''}</div>
     <div class="vbc-grid">${VB.list.map((x, k) => { const a = dArea(x.area), cd = vbCount(x), g = vbGoal(x); return `<button type="button" class="vbc-card vbc-tilt${x.done ? ' done' : ''}" data-vbc="edit" data-id="${x.id}" style="animation-delay:${0.1 + Math.min(k, 12) * 0.08}s" aria-label="${esc(x.title)}">
       <span class="vbc-cimg">${vbPic(x, a, vbFrame() === 'polaroid')}</span>
@@ -5323,6 +5395,10 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && vbE
   background:radial-gradient(110% 70% at 0% 0%,var(--bg2) 0%,transparent 60%),radial-gradient(90% 60% at 100% 100%,var(--bg2) 0%,transparent 60%),var(--bg)}
 .vbc.t-noite{--bg:#12050C;--bg2:#3A0A22;--fg:#fff;--muted:#E8C3D2;--acc:#F4C9D8;--acc2:#FF7AA0;--glass:rgba(255,255,255,.09);--line:rgba(255,255,255,.14);--card:#22091A}
 .vbc.t-rosa{--bg:#FCE9F0;--bg2:#F6C6D6;--fg:#3A0820;--muted:#8A4A62;--acc:#420725;--acc2:#E0607E;--glass:rgba(255,255,255,.7);--line:rgba(66,7,37,.12);--card:#fff}
+.vbc.t-oceano{--bg:#F3F7FB;--bg2:#D9E8F8;--fg:#0E1726;--muted:#4A6080;--acc:#1E3A5F;--acc2:#2F80ED;--glass:rgba(255,255,255,.75);--line:rgba(14,23,38,.1);--card:#fff}
+.vbc.t-azul{--bg:#0B1220;--bg2:#16304F;--fg:#fff;--muted:#BFD6F2;--acc:#BFD6F2;--acc2:#4FA3FF;--glass:rgba(255,255,255,.09);--line:rgba(255,255,255,.14);--card:#14223A}
+.vbc.t-azul .vbc-ttl{background:linear-gradient(180deg,#fff,#BFD6F2);-webkit-background-clip:text;background-clip:text;color:transparent}
+.vbc.t-azul .vbc-chip.cd,.vbc.t-azul .vbc-acts .pri{color:#0E1726}
 .vbc.on{opacity:1}
 .vbc-stage{position:absolute;inset:0;z-index:1}
 .vbc-ui{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 12px);z-index:7;padding:0 16px;display:flex;flex-direction:column;gap:12px;pointer-events:none}
@@ -5383,7 +5459,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && vbE
 .vbc-panel{display:none;max-width:420px;margin:12px auto 0;padding:14px 16px;border-radius:22px;background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);text-align:left}
 .vbc-panel.open{display:block;animation:vbcUp .4s ease both}
 .vbc-panel b{display:block;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:4px 0 8px}
-.vbc-opts{display:flex;gap:8px;margin-bottom:10px}
+.vbc-opts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.vbc-opts button{min-width:calc(33% - 6px)}
 .vbc-opts button{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;border-radius:16px;border:2px solid transparent;background:var(--card);color:var(--fg);font:inherit;font-size:12.5px;font-weight:800;cursor:pointer}
 .vbc-opts button[aria-pressed="true"]{border-color:var(--acc2)}
 .vbc-opts i{display:block;width:34px;height:34px;border-radius:10px;border:1px solid var(--line)}
@@ -5556,7 +5632,7 @@ document.addEventListener('click', async e => {
   e.stopImmediatePropagation(); e.preventDefault(); const d = t.dataset;
   if (d.dreamNew !== undefined) { closeForm(); openDream('', d.dreamNew); return; }
   if (d.dreamEdit) { dreamFullClose(); openDream(d.dreamEdit); return; }
-  if (d.vbNext !== undefined) { VB_Q = (vbQuoteIdx() + 1 + Math.floor(Math.random() * (VB_QUOTES.length - 1))) % VB_QUOTES.length; document.querySelectorAll('.vb-q').forEach(q => { const p = q.querySelector('.vb-t'); if (p) { p.textContent = VB_QUOTES[VB_Q]; p.style.animation = 'none'; void p.offsetWidth; p.style.animation = ''; } }); return; }
+  if (d.vbNext !== undefined) { VB_Q = (vbQuoteIdx() + 1 + Math.floor(Math.random() * (VB_QUOTES.length - 1))) % VB_QUOTES.length; document.querySelectorAll('.vb-q').forEach(q => { const p = q.querySelector('.vb-t'); if (p) { p.textContent = vbQ(); p.style.animation = 'none'; void p.offsetWidth; p.style.animation = ''; } }); return; }
   if (d.dreamFull !== undefined) { dreamFull(); return; }
   if (d.dreamFullclose !== undefined) { dreamFullClose(); return; }
   if (d.dreamPng !== undefined) { dreamPng(); return; }
