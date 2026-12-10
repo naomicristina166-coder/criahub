@@ -26,7 +26,7 @@ window.CRIAHUB_CONFIG = {
 
 /* atualização automática: quando sai uma versão nova do app, ele recarrega sozinho
    (ao abrir ou voltar pro app, e só se não tiver nenhuma janela aberta por cima). Troque o número a cada versão. */
-window.CRIAHUB_BUILD = '2026-12-10-0030';
+window.CRIAHUB_BUILD = '2026-12-10-0045';
 (function () {
   var busy = false;
   async function check() {
@@ -3652,7 +3652,16 @@ function cqShow() {
 }
 function cqClose() { const el = document.getElementById('cqLayer'); if (el) { el.classList.remove('on'); setTimeout(() => el.remove(), 350); } cqQ.shift(); if (cqQ.length) setTimeout(cqShow, 420); }
 /* imagem e vídeo pro story: a mesma animação do app (medalha girando, raios, confete, brilho), em 1080x1920 */
-function cqDrawer(id) {
+/* o ícone da medalha vira imagem antes de desenhar: o iPhone às vezes não desenha emoji grande direto no vídeo.
+   1º tenta o emoji do próprio celular; se sair em branco, usa o desenho do mesmo emoji (Twemoji). */
+async function cqIcon(id) {
+  const em = CQ_IC[id] || '⭐', c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d');
+  g.font = '120px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(em, 80, 88);
+  try { const d = g.getImageData(0, 0, 160, 160).data; let n = 0; for (let i = 3; i < d.length; i += 16) if (d[i] > 40) n++; if (n > 60) return c; } catch (_) {}
+  const code = [...em].map(ch => ch.codePointAt(0).toString(16)).filter(h => h !== 'fe0f').join('-');
+  return await new Promise(r => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => r(im); im.onerror = () => r(null); im.src = `https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/svg/${code}.svg`; setTimeout(() => r(null), 5000); });
+}
+function cqDrawer(id, icon) {
   const b = BADGES.find(x => x[0] === id); if (!b) return null;
   const W = 1080, H = 1920, cx = W / 2, cy = 760, R = 250;
   const disp = '"Bricolage Grotesque", system-ui, sans-serif', body = 'Manrope, system-ui, sans-serif', emo = '200px system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji"';
@@ -3674,7 +3683,7 @@ function cqDrawer(id) {
       g.fillStyle = rim; g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.fill(); g.shadowColor = 'transparent';
       const face = g.createRadialGradient(-60, -70, 20, 0, 0, R); face.addColorStop(0, P.face[0]); face.addColorStop(.6, P.face[1]); face.addColorStop(1, P.face[2]);
       g.fillStyle = face; g.beginPath(); g.arc(0, 0, R - 34, 0, Math.PI * 2); g.fill();
-      if (front) { g.font = emo; g.textBaseline = 'middle'; g.fillText(CQ_IC[id] || '⭐', 0, 12); g.textBaseline = 'alphabetic'; }
+      if (front) { if (icon) g.drawImage(icon, -100, -100, 200, 200); else { g.font = emo; g.textBaseline = 'middle'; g.fillText(CQ_IC[id] || '⭐', 0, 12); g.textBaseline = 'alphabetic'; } }
       /* brilho passando */
       const sh = ((t - 1.9) % 2.6) / 1.1;
       if (t > 1.9 && sh >= 0 && sh <= 1) { g.save(); g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.clip(); const x0 = -R * 1.6 + sh * R * 3.2, lg = g.createLinearGradient(x0 - 120, 0, x0 + 120, 0); lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(.5, 'rgba(255,255,255,.55)'); lg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = lg; g.fillRect(-R, -R, R * 2, R * 2); g.restore(); }
@@ -3697,7 +3706,7 @@ async function cqSendFile(blob, name, title) {
   return false;
 }
 async function cqPng(id) {
-  const draw = cqDrawer(id); if (!draw) return; await cqFonts();
+  await cqFonts(); const draw = cqDrawer(id, await cqIcon(id)); if (!draw) return;
   const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; draw(c.getContext('2d'), 6);
   const blob = await new Promise(r => c.toBlob(r, 'image/png')); if (!blob) { toast('Não consegui montar a imagem.'); return; }
   if (!(await cqSendFile(blob, `conquista-${id}.png`, 'Minha conquista no CriaHub'))) toast('Imagem salva! Posta no story e marca @criahubapp 🍒');
@@ -3710,9 +3719,10 @@ function cqVideoType() {
 async function cqShare(id, btn) {
   const type = cqVideoType();
   if (!type) { await cqPng(id); return; }
-  const draw = cqDrawer(id); if (!draw) return; await cqFonts();
+  const old = btn ? btn.textContent : ''; if (btn) { btn.disabled = true; btn.textContent = 'Preparando… 🎬'; }
+  await cqFonts(); const draw = cqDrawer(id, await cqIcon(id)); if (!draw) { if (btn) { btn.disabled = false; btn.textContent = old; } return; }
   const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const g = c.getContext('2d');
-  const old = btn ? btn.textContent : ''; if (btn) { btn.disabled = true; btn.textContent = 'Gravando o vídeo… 🎬'; }
+  if (btn) btn.textContent = 'Gravando o vídeo… 🎬';
   try {
     draw(g, 0);
     const stream = c.captureStream(30), rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8000000 }), parts = [];
