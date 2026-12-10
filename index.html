@@ -26,7 +26,7 @@ window.CRIAHUB_CONFIG = {
 
 /* atualização automática: quando sai uma versão nova do app, ele recarrega sozinho
    (ao abrir ou voltar pro app, e só se não tiver nenhuma janela aberta por cima). Troque o número a cada versão. */
-window.CRIAHUB_BUILD = '2026-12-09-2245';
+window.CRIAHUB_BUILD = '2026-12-09-2320';
 (function () {
   var busy = false;
   async function check() {
@@ -5156,12 +5156,14 @@ function vbGrid() {
   const gw = document.createElement('div'); gw.className = 'vbc-gw';
   gw.innerHTML = `<div class="vbc-gh"><span class="vbc-ey">galeria dos sonhos${first ? ' de ' + first : ''}</span><h2>${VB.list.length} sonho${VB.list.length > 1 ? 's' : ''}${done ? ` · ${done} realizado${done > 1 ? 's' : ''}` : ''}</h2>
     <p class="vbc-q2">${esc(VB_QUOTES[vbQuoteIdx()])}</p>
-    <div class="vbc-tools"><button type="button" data-vbc="panel" aria-expanded="${VB_PANEL}">🎨 Personalizar</button>${ios3d ? '<button type="button" data-vbc="3d">✨ Ativar efeito 3D</button>' : ''}</div>${vbPanel()}</div>
+    ${ios3d ? '<div class="vbc-tools"><button type="button" data-vbc="3d">✨ Ativar efeito 3D</button></div>' : ''}</div>
     <div class="vbc-grid">${VB.list.map((x, k) => { const a = dArea(x.area), cd = vbCount(x), g = vbGoal(x); return `<button type="button" class="vbc-card vbc-tilt${x.done ? ' done' : ''}" data-vbc="edit" data-id="${x.id}" style="animation-delay:${0.1 + Math.min(k, 12) * 0.08}s" aria-label="${esc(x.title)}">
       <span class="vbc-cimg">${vbPic(x, a, vbFrame() === 'polaroid')}</span>
       <span class="cap"><small>${esc(a[1])}</small><b>${esc(x.title)}</b>${cd ? `<em>⏳ ${cd}</em>` : x.when ? `<em>${esc(x.when)}</em>` : ''}${g ? `<span class="mini"><span style="--p:${g.p}%"></span></span>` : ''}</span></button>`; }).join('')}</div>
-    <div class="vbc-acts"><button type="button" class="pri" data-vbc="replay">▶ Ver o filme</button><button type="button" data-dream-new="">+ Novo sonho</button><button type="button" data-dream-png="">Compartilhar no story</button></div>`;
+    <div class="vbc-acts"><button type="button" class="pri" data-vbc="replay">▶ Ver o filme</button><button type="button" data-dream-new="">+ Novo sonho</button><button type="button" data-dream-png="">Compartilhar no story</button></div>
+    <div class="vbc-gh vbc-foot"><div class="vbc-tools"><button type="button" data-vbc="panel" aria-expanded="${VB_PANEL}">🎨 Personalizar a galeria</button></div>${vbPanel()}</div>`;
   stage.appendChild(gw);
+  if (VB_PANEL) setTimeout(() => gw.scrollTo({ top: gw.scrollHeight, behavior: 'smooth' }), 120);
 }
 function vbPause(force) {
   const el = vbEl(); if (!el) return;
@@ -5199,7 +5201,7 @@ document.addEventListener('click', async e => {
   else if (a === 'pause') vbPause();
   else if (a === 'grid') vbGrid();
   else if (a === 'replay') { VB.paused = false; vbIntro(); }
-  else if (a === 'panel') { VB_PANEL = !VB_PANEL; t.setAttribute('aria-expanded', VB_PANEL); document.getElementById('vbPanel')?.classList.toggle('open', VB_PANEL); }
+  else if (a === 'panel') { VB_PANEL = !VB_PANEL; t.setAttribute('aria-expanded', VB_PANEL); const pn = document.getElementById('vbPanel'); pn?.classList.toggle('open', VB_PANEL); if (VB_PANEL && pn) setTimeout(() => pn.scrollIntoView({ behavior: 'smooth', block: 'end' }), 60); }
   else if (a === '3d') { try { const r = await DeviceOrientationEvent.requestPermission(); if (r === 'granted') { VB_3D = true; t.remove(); toast('Efeito 3D ligado ✨ Mexe o celular'); } } catch (_) {} }
   else if (a === 'edit') { VB_RETURN = true; vbClose(true); openDream(t.dataset.id); }
 }, true);
@@ -5273,6 +5275,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && vbE
 .vbc-q2{max-width:32ch;margin:12px auto 0;font-size:15.5px;line-height:1.45;color:var(--muted)}
 .vbc-tools{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}
 .vbc-tools button{min-height:40px;padding:0 15px;border-radius:99px;border:1px solid var(--line);background:var(--glass);color:var(--fg);font:inherit;font-size:13.5px;font-weight:800;cursor:pointer;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.vbc-foot{margin-top:28px;padding-top:20px;border-top:1px solid var(--line)}
 .vbc-panel{display:none;max-width:420px;margin:12px auto 0;padding:14px 16px;border-radius:22px;background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);text-align:left}
 .vbc-panel.open{display:block;animation:vbcUp .4s ease both}
 .vbc-panel b{display:block;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:4px 0 8px}
