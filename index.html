@@ -26,7 +26,7 @@ window.CRIAHUB_CONFIG = {
 
 /* atualização automática: quando sai uma versão nova do app, ele recarrega sozinho
    (ao abrir ou voltar pro app, e só se não tiver nenhuma janela aberta por cima). Troque o número a cada versão. */
-window.CRIAHUB_BUILD = '2026-12-10-0030';
+window.CRIAHUB_BUILD = '2026-12-10-0115';
 (function () {
   var busy = false;
   async function check() {
@@ -375,7 +375,7 @@ window.CRIAHUB_BUILD = '2026-12-10-0030';
   window.criahubAlarm = {
     async set(at, title, body, tag) { if (!pushOn()) return null; try { const { data, error } = await sb.from('warm_alerts').insert({ send_at: new Date(at).toISOString(), title, body, tag, url: '/#contas' }).select('id').single(); return error ? null : data.id; } catch (_) { return null; } },
     async clear(id) { if (!id) return; try { await sb.from('warm_alerts').delete().eq('id', id); } catch (_) {} },
-    async show(title, body, tag, loud) { try { if (!('Notification' in window) || Notification.permission !== 'granted' || !('serviceWorker' in navigator)) return; const reg = (await navigator.serviceWorker.getRegistration('/')) || (await swReg()); if (reg) await reg.showNotification(title, { body, tag, renotify: !!loud, silent: !loud, requireInteraction: !!loud, vibrate: loud ? [400, 200, 400, 200, 800] : undefined, data: { url: '/#contas' } }); } catch (_) {} },
+    async show(title, body, tag, loud, url) { try { if (!('Notification' in window) || Notification.permission !== 'granted' || !('serviceWorker' in navigator)) return; const reg = (await navigator.serviceWorker.getRegistration('/')) || (await swReg()); if (reg) await reg.showNotification(title, { body, tag, renotify: !!loud, silent: !loud, requireInteraction: !!loud, vibrate: loud ? [400, 200, 400, 200, 800] : undefined, data: { url: url || '/#contas' } }); } catch (_) {} },
     async close(tag) { try { const reg = await navigator.serviceWorker.getRegistration('/'); if (reg) (await reg.getNotifications({ tag })).forEach(n => n.close()); } catch (_) {} }
   };
   const pushRefresh = () => document.querySelectorAll('[data-pushbox]').forEach(el => { const t = document.createElement('div'); t.innerHTML = window.criahubPushUI(el.dataset.pushbox); el.replaceWith(t.firstElementChild); });
@@ -1469,6 +1469,7 @@ function vHome() {
     <h1>${greeting()}${name ? `, <em>${esc(name)}</em>` : ''}.</h1>
   </div>
   ${termoPending() ? termoBanner() : ''}
+  ${cqHome()}
   ${manOk() && !S.profile.guiaSeen ? `<button class="guia-cta" data-act="manual"><span class="gi">📖</span><span><b>Guia da Fundadora</b><small>${manDoneCount() ? `${manDoneCount()} de ${MANUAL.length} aulas lidas · continuar` : 'Novidade pra você: tudo sobre o CriaHub em 8 aulas'}</small></span><span class="go">›</span></button>` : ''}
   ${!isEmpty() ? `${fronts().length > 1 ? frontBar() : ''}${homePanel(upcoming, toReceive, gotMonth)}` : ''}
   ${homeBday()}
@@ -3588,7 +3589,7 @@ function vHooks() {
 /* ================= conquistas ================= */
 function maxWeekPerfect() { const t = today(); for (let w = 0; w < 10; w++) { const ws = addDays(weekStart(t), -7 * w), we = addDays(ws, 6), a = realOnly(S.data.tasks).filter(x => x.date >= ws && x.date <= we); if (a.length >= 5 && a.every(x => x.done)) return true; } return false; }
 function yearReceived(y) { const ys = String(y); return realOnly(S.data.payments).filter(p => p.paid && String(p.paidAt || p.due).slice(0, 4) === ys).reduce((s, p) => s + brlOf(p), 0) + realOnly(S.data.extras).filter(x => x.paid && String(x.date).slice(0, 4) === ys).reduce((s, x) => s + brlOf(x), 0); }
-const BADGES = [
+const BADGES_BASE = [
   ['marca1', 'Primeira marca', 'Cadastrou a primeira marca', () => realOnly(S.data.brands).length >= 1],
   ['gringa', 'Marca gringa', 'Fechou com uma marca que paga em dólar ou euro', () => realOnly(S.data.brands).some(isFx)],
   ['pago1', 'Primeiro pagamento', 'Recebeu o primeiro pagamento registrado', () => realOnly(S.data.payments).some(p => p.paid)],
@@ -3606,21 +3607,37 @@ const BADGES = [
   ['check3', 'Aprendendo com feedback', 'Montou uma checklist com 3 regras', () => arr(S.profile.rules).length >= 3],
   ['kit', 'Mídia kit pronto', 'Preencheu o mídia kit', () => !!(kit().bio && kitVideos(kit()).length)],
 ];
+/* conquistas do nicho (pra cada nicho que ela escolheu) e de seguidores (nano, micro…) */
+const NICHE_CQ = { beleza: ['💄', 'Glow up', 'Queridinha das marcas de beleza', 'Diva do skincare'], moda: ['👗', 'Primeiro look no ar', 'Fashionista das marcas', 'Ícone da moda'], fitness: ['💪', 'Primeiro treino no ar', 'Marcas no pique', 'Máquina fitness'], alimentacao: ['🍳', 'Primeira receita no ar', 'Chef das marcas', 'Mestre do sabor'], maternidade: ['🍼', 'Primeiro post de família', 'Família das marcas', 'Rede de mães e pais'], casa: ['🏡', 'Primeiro cantinho no ar', 'Decor das marcas', 'Casa dos sonhos'], pets: ['🐾', 'Primeiro pet no ar', 'Amigo dos pets', 'Pet influencer'], tech: ['📱', 'Primeiro unboxing', 'Tech das marcas', 'Mestre da tecnologia'], financas: ['📊', 'Primeira dica de dinheiro', 'Finanças das marcas', 'Guru das finanças'], games: ['🎮', 'Primeira gameplay no ar', 'Player das marcas', 'Lenda dos games'], viagem: ['✈️', 'Primeira viagem no ar', 'Viajante das marcas', 'Volta ao mundo'], lifestyle: ['✨', 'Primeiro dia a dia no ar', 'Lifestyle das marcas', 'Rotina inspiradora'] };
+const cqMasc = t => S.profile.gen === 'm' ? t.replace('Queridinha', 'Queridinho').replace('Diva do skincare', 'Fera do skincare').replace('influenciadora', 'influenciador').replace('Influenciadora', 'Influenciador') : t;
+const cqPub = () => realOnly(S.data.deliveries).filter(d => (d.stage || 0) >= 5).length;
+function BL() {
+  const out = [...BADGES_BASE];
+  myNiches().forEach(k => { const c = NICHE_CQ[k]; if (!c) return; const nn = nicheName(k);
+    out.push([`n_${k}_1`, cqMasc(c[1]), `Publicou o primeiro vídeo como creator de ${nn}`, () => cqPub() >= 1, c[0]]);
+    out.push([`n_${k}_2`, cqMasc(c[2]), `Fechou com 5 marcas sendo creator de ${nn}`, () => realOnly(S.data.brands).length >= 5, c[0]]);
+    out.push([`n_${k}_3`, cqMasc(c[3]), `Publicou 25 vídeos como creator de ${nn}`, () => cqPub() >= 25, c[0]]); });
+  const f = +S.profile.followers || 0;
+  [['fol1k', 1000, 'Nano influenciadora', 'Chegou a 1 mil seguidores', '🌱'], ['fol10k', 10000, 'Micro influenciadora', 'Chegou a 10 mil seguidores', '🌸'], ['fol50k', 50000, '50 mil seguidores', 'Chegou a 50 mil seguidores', '🚀'], ['fol100k', 100000, 'Influenciadora', 'Chegou a 100 mil seguidores', '👑']]
+    .forEach(([id, n, t, d, e]) => out.push([id, cqMasc(t), d, () => f >= n, e]));
+  return out;
+}
+function cqIc(id) { return CQ_IC[id] || (BL().find(b => b[0] === id) || [])[4] || '⭐'; }
 let badgeT = 0;
 function checkBadges() {
   clearTimeout(badgeT); badgeT = setTimeout(() => {
-    if (S.loading) return; const have = S.profile.badges || {}, nw = BADGES.filter(([id, , , t]) => !have[id] && (() => { try { return t(); } catch (e) { return false; } })());
+    if (S.loading) return; const have = S.profile.badges || {}, nw = BL().filter(([id, , , t]) => !have[id] && (() => { try { return t(); } catch (e) { return false; } })());
     if (!nw.length) return; const upd = { ...have }; nw.forEach(([id]) => upd[id] = today());
     saveProfile({ badges: upd });
-    if (cqFx() && !hasExamples()) nw.forEach(([id]) => cqUnlock(id)); else toast(nw.length === 1 ? `Conquista desbloqueada: ${nw[0][1]}` : `${nw.length} conquistas desbloqueadas!`);
+    if (cqFx() && !hasExamples()) { nw.forEach(([id]) => cqUnlock(id)); cqNotify(nw[nw.length - 1][0], nw.length); } else toast(nw.length === 1 ? `Conquista desbloqueada: ${nw[0][1]}` : `${nw.length} conquistas desbloqueadas!`);
   }, 1200);
 }
 function vBadges() {
   if (cqFx()) return `${retroList()}<div class="card section">${cqShelf()}</div>`;
-  const have = S.profile.badges || {}, got = BADGES.filter(b => have[b[0]]);
+  const have = S.profile.badges || {}, got = BL().filter(b => have[b[0]]);
   return `${retroList()}
-  <div class="card section"><div class="progress-top"><span style="color:var(--fg);font-weight:700">${got.length} de ${BADGES.length} conquistas</span><span class="num">${Math.round(got.length / BADGES.length * 100)}%</span></div><div class="bar ok"><span style="width:${Math.round(got.length / BADGES.length * 100)}%"></span></div></div>
-  <div class="badges">${BADGES.map(([id, n, d]) => `<div class="badge ${have[id] ? 'on' : ''}"><div class="bi">${have[id] ? ic('check') : '<span>?</span>'}</div><b>${esc(n)}</b><span>${esc(d)}</span>${have[id] ? `<small>${fmtD(have[id])}</small><button class="link" data-bshare="${id}">Copiar pra postar</button>` : ''}</div>`).join('')}</div>
+  <div class="card section"><div class="progress-top"><span style="color:var(--fg);font-weight:700">${got.length} de ${BL().length} conquistas</span><span class="num">${Math.round(got.length / BL().length * 100)}%</span></div><div class="bar ok"><span style="width:${Math.round(got.length / BL().length * 100)}%"></span></div></div>
+  <div class="badges">${BL().map(([id, n, d]) => `<div class="badge ${have[id] ? 'on' : ''}"><div class="bi">${have[id] ? ic('check') : '<span>?</span>'}</div><b>${esc(n)}</b><span>${esc(d)}</span>${have[id] ? `<small>${fmtD(have[id])}</small><button class="link" data-bshare="${id}">Copiar pra postar</button>` : ''}</div>`).join('')}</div>
 `;
 }
 /* ================= Conquistas em modo especial =================
@@ -3635,25 +3652,34 @@ const CQ_PAL = () => isMan()
 function cqFx() { return CQ_LIVE || ADMIN; }
 const CQ_IC = { marca1: '🤝', gringa: '🌎', pago1: '💸', v10: '🎬', v50: '🏆', k10: '💰', k50: '💎', lic1: '🔁', lic5: '♻️', agua30: '💧', hab7: '🔥', semana: '📅', meta1: '🎯', brief1: '📝', check3: '✅', kit: '📸' };
 const cqQ = [];
-function cqMedal(id, big) { return `<span class="cq-medal${big ? ' big' : ''}"><span class="cq-rim"></span><span class="cq-face"><span class="cq-ic">${CQ_IC[id] || '⭐'}</span></span><span class="cq-shine" aria-hidden="true"></span></span>`; }
+function cqMedal(id, big) { return `<span class="cq-medal${big ? ' big' : ''}"><span class="cq-rim"></span><span class="cq-face"><span class="cq-ic">${cqIc(id)}</span></span><span class="cq-shine" aria-hidden="true"></span></span>`; }
 function cqUnlock(id, replay) { cqQ.push({ id, replay }); if (cqQ.length === 1) cqShow(); }
 function cqShow() {
-  const q = cqQ[0]; if (!q) return; const b = BADGES.find(x => x[0] === q.id); if (!b) { cqQ.shift(); cqShow(); return; }
-  const have = S.profile.badges || {}, n = BADGES.filter(x => have[x[0]]).length, when = have[q.id] ? fmtD(have[q.id]) : '';
+  const q = cqQ[0]; if (!q) return; const b = BL().find(x => x[0] === q.id); if (!b) { cqQ.shift(); cqShow(); return; }
+  const have = S.profile.badges || {}, n = BL().filter(x => have[x[0]]).length, when = have[q.id] ? fmtD(have[q.id]) : '';
   const el = document.createElement('div'); el.className = 'cq' + (isMan() ? ' m' : ''); el.id = 'cqLayer'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Conquista: ' + b[1]);
   el.innerHTML = `<div class="cq-rays" aria-hidden="true"></div><div class="cq-burst" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i style="--a:${i * 15}deg;--d:${120 + (i % 4) * 40}px;background:${CQ_PAL().conf[i % 4]};animation-delay:${0.9 + (i % 6) * 0.03}s"></i>`).join('')}</div>
     <div class="cq-in"><span class="cq-ey">${q.replay ? 'sua conquista' : 'conquista desbloqueada'}</span>
       <div class="cq-stage">${cqMedal(q.id, true)}</div>
       <h2>${esc(b[1])}</h2><p>${esc(b[2])}</p>
-      <div class="cq-meta">${when ? `<span>${when}</span>` : ''}<span>${n} de ${BADGES.length} conquistas</span></div>
+      <div class="cq-meta">${when ? `<span>${when}</span>` : ''}<span>${n} de ${BL().length} conquistas</span></div>
       <div class="cq-acts"><button type="button" class="pri" data-cq="share">Postar no story 🎬</button><button type="button" data-cq="ok">${q.replay ? 'Fechar' : isMan() ? 'Que orgulho! 💙' : 'Que orgulho! 💗'}</button></div></div>`;
   document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('on'));
   setTimeout(() => el.querySelector('[data-cq="ok"]')?.focus(), 60);
 }
 function cqClose() { const el = document.getElementById('cqLayer'); if (el) { el.classList.remove('on'); setTimeout(() => el.remove(), 350); } cqQ.shift(); if (cqQ.length) setTimeout(cqShow, 420); }
 /* imagem e vídeo pro story: a mesma animação do app (medalha girando, raios, confete, brilho), em 1080x1920 */
-function cqDrawer(id) {
-  const b = BADGES.find(x => x[0] === id); if (!b) return null;
+/* o ícone da medalha vira imagem antes de desenhar: o iPhone às vezes não desenha emoji grande direto no vídeo.
+   1º tenta o emoji do próprio celular; se sair em branco, usa o desenho do mesmo emoji (Twemoji). */
+async function cqIcon(id) {
+  const em = cqIc(id), c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d');
+  g.font = '120px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(em, 80, 88);
+  try { const d = g.getImageData(0, 0, 160, 160).data; let n = 0; for (let i = 3; i < d.length; i += 16) if (d[i] > 40) n++; if (n > 60) return c; } catch (_) {}
+  const code = [...em].map(ch => ch.codePointAt(0).toString(16)).filter(h => h !== 'fe0f').join('-');
+  return await new Promise(r => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => r(im); im.onerror = () => r(null); im.src = `https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/svg/${code}.svg`; setTimeout(() => r(null), 5000); });
+}
+function cqDrawer(id, icon) {
+  const b = BL().find(x => x[0] === id); if (!b) return null;
   const W = 1080, H = 1920, cx = W / 2, cy = 760, R = 250;
   const disp = '"Bricolage Grotesque", system-ui, sans-serif', body = 'Manrope, system-ui, sans-serif', emo = '200px system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji"';
   const ease = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3), clamp = x => Math.min(1, Math.max(0, x));
@@ -3674,7 +3700,7 @@ function cqDrawer(id) {
       g.fillStyle = rim; g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.fill(); g.shadowColor = 'transparent';
       const face = g.createRadialGradient(-60, -70, 20, 0, 0, R); face.addColorStop(0, P.face[0]); face.addColorStop(.6, P.face[1]); face.addColorStop(1, P.face[2]);
       g.fillStyle = face; g.beginPath(); g.arc(0, 0, R - 34, 0, Math.PI * 2); g.fill();
-      if (front) { g.font = emo; g.textBaseline = 'middle'; g.fillText(CQ_IC[id] || '⭐', 0, 12); g.textBaseline = 'alphabetic'; }
+      if (front) { if (icon) g.drawImage(icon, -100, -100, 200, 200); else { g.font = emo; g.textBaseline = 'middle'; g.fillText(cqIc(id), 0, 12); g.textBaseline = 'alphabetic'; } }
       /* brilho passando */
       const sh = ((t - 1.9) % 2.6) / 1.1;
       if (t > 1.9 && sh >= 0 && sh <= 1) { g.save(); g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.clip(); const x0 = -R * 1.6 + sh * R * 3.2, lg = g.createLinearGradient(x0 - 120, 0, x0 + 120, 0); lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(.5, 'rgba(255,255,255,.55)'); lg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = lg; g.fillRect(-R, -R, R * 2, R * 2); g.restore(); }
@@ -3697,7 +3723,7 @@ async function cqSendFile(blob, name, title) {
   return false;
 }
 async function cqPng(id) {
-  const draw = cqDrawer(id); if (!draw) return; await cqFonts();
+  await cqFonts(); const draw = cqDrawer(id, await cqIcon(id)); if (!draw) return;
   const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; draw(c.getContext('2d'), 6);
   const blob = await new Promise(r => c.toBlob(r, 'image/png')); if (!blob) { toast('Não consegui montar a imagem.'); return; }
   if (!(await cqSendFile(blob, `conquista-${id}.png`, 'Minha conquista no CriaHub'))) toast('Imagem salva! Posta no story e marca @criahubapp 🍒');
@@ -3710,9 +3736,10 @@ function cqVideoType() {
 async function cqShare(id, btn) {
   const type = cqVideoType();
   if (!type) { await cqPng(id); return; }
-  const draw = cqDrawer(id); if (!draw) return; await cqFonts();
+  const old = btn ? btn.textContent : ''; if (btn) { btn.disabled = true; btn.textContent = 'Preparando… 🎬'; }
+  await cqFonts(); const draw = cqDrawer(id, await cqIcon(id)); if (!draw) { if (btn) { btn.disabled = false; btn.textContent = old; } return; }
   const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const g = c.getContext('2d');
-  const old = btn ? btn.textContent : ''; if (btn) { btn.disabled = true; btn.textContent = 'Gravando o vídeo… 🎬'; }
+  if (btn) btn.textContent = 'Gravando o vídeo… 🎬';
   try {
     draw(g, 0);
     const stream = c.captureStream(30), rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8000000 }), parts = [];
@@ -3727,16 +3754,29 @@ async function cqShare(id, btn) {
   } catch (_) { await cqPng(id); }
   finally { if (btn) { btn.disabled = false; btn.textContent = old; } }
 }
+/* aviso da conquista: notificação no celular e um cartão na Início que some depois de aberto (ou em 3 dias) */
+function cqNotify(id, n) {
+  const b = BL().find(x => x[0] === id); if (!b) return;
+  saveProfile({ cqNew: { id, at: today(), n } });
+  try { if (window.criahubAlarm) window.criahubAlarm.show(`${cqIc(id)} Conquista desbloqueada!`, n > 1 ? `${b[1]} e mais ${n - 1}. Abre o CriaHub pra ver suas medalhas.` : `${b[1]}: ${b[2]}. Abre o CriaHub pra ver sua medalha.`, 'conquista-' + id, false, '/#conquistas'); } catch (_) {}
+}
+function cqHome() {
+  const c = S.profile.cqNew; if (!c || !cqFx()) return '';
+  if (addDays(c.at, 3) < today()) return '';
+  const b = BL().find(x => x[0] === c.id); if (!b) return '';
+  return `<div class="cq-home${isMan() ? ' m' : ''}"><button type="button" class="cq-home-go" data-cq-home="open">${cqMedal(c.id)}<span><small>${c.n > 1 ? `${c.n} conquistas novas!` : 'conquista nova!'}</small><b>${esc(b[1])}</b><em>Toque pra ver sua medalha e postar no story</em></span></button><button type="button" class="cq-home-x" data-cq-home="x" aria-label="Fechar aviso">✕</button></div>`;
+}
 function cqShelf() {
-  const have = S.profile.badges || {}, got = BADGES.filter(b => have[b[0]]).length;
-  return `<div class="cq-shelf-h"><b>${got} de ${BADGES.length} medalhas</b><span>Toque numa medalha pra ver de novo e postar no story</span></div>
-  <div class="cq-shelf${isMan() ? ' m' : ''}">${BADGES.map(([id, n, d]) => have[id]
+  const have = S.profile.badges || {}, got = BL().filter(b => have[b[0]]).length;
+  return `<div class="cq-shelf-h"><b>${got} de ${BL().length} medalhas</b><span>Toque numa medalha pra ver de novo e postar no story</span></div>
+  <div class="cq-shelf${isMan() ? ' m' : ''}">${BL().map(([id, n, d]) => have[id]
     ? `<button type="button" class="cq-slot on" data-cq-open="${id}" aria-label="${esc(n)}, conquistada em ${fmtD(have[id])}">${cqMedal(id)}<b>${esc(n)}</b><small>${fmtD(have[id])}</small></button>`
     : `<div class="cq-slot"><span class="cq-medal off"><span class="cq-rim"></span><span class="cq-face"><span class="cq-ic">?</span></span></span><b>${esc(n)}</b><small>${esc(d)}</small></div>`).join('')}</div>`;
 }
 document.addEventListener('click', async e => {
-  const t = e.target.closest && e.target.closest('[data-cq],[data-cq-open]'); if (!t) return;
+  const t = e.target.closest && e.target.closest('[data-cq],[data-cq-open],[data-cq-home]'); if (!t) return;
   e.stopImmediatePropagation(); e.preventDefault();
+  if (t.dataset.cqHome) { const c = S.profile.cqNew; await saveProfile({ cqNew: null }); if (t.dataset.cqHome === 'open' && c) cqUnlock(c.id, true); return; }
   if (t.dataset.cqOpen) { cqUnlock(t.dataset.cqOpen, true); return; }
   if (t.dataset.cq === 'ok') cqClose();
   else if (t.dataset.cq === 'share') { const q = cqQ[0]; if (q) await cqShare(q.id, t); }
@@ -3778,6 +3818,17 @@ button.cq-slot{cursor:pointer;transition:transform .2s ease}button.cq-slot:hover
 .cq.m .cq-rim,.cq-shelf.m .cq-rim{background:conic-gradient(from 210deg,#EAF4FF,#4FA3FF,#1E3A5F,#BFD6F2,#FFFFFF,#4FA3FF,#EAF4FF);box-shadow:0 18px 40px -12px rgba(14,23,38,.5),inset 0 0 0 2px rgba(255,255,255,.6)}
 .cq.m .cq-face,.cq-shelf.m .cq-face{background:radial-gradient(circle at 35% 30%,#2F5B8F 0%,#1E3A5F 55%,#0E1726 100%)}
 .cq.m button:focus-visible{outline-color:#4FA3FF}
+.cq-home{position:relative;margin:4px 0 14px;border-radius:20px;background:linear-gradient(120deg,#FCE9F0,#F4C9D8);box-shadow:0 10px 26px -14px rgba(66,7,37,.45);animation:cqUp .6s ease both}
+.cq-home.m{background:linear-gradient(120deg,#EAF2FB,#CFE0F5)}
+.cq-home-go{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:14px;width:100%;padding:14px 46px 14px 14px;cursor:pointer;color:#420725}
+.cq-home.m .cq-home-go{color:#0E1726}
+.cq-home-go .cq-medal{flex:none;width:58px;height:58px;animation:cqFloat 4s ease-in-out infinite}.cq-home-go .cq-ic{font-size:24px}
+.cq-home-go small{display:block;font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;opacity:.75}
+.cq-home-go b{display:block;font-family:var(--display);font-size:18px;line-height:1.15;margin-top:2px}
+.cq-home-go em{display:block;font-style:normal;font-size:12.5px;opacity:.8;margin-top:2px}
+.cq-home-go:focus-visible{outline:2px solid #FF7AA0;outline-offset:2px;border-radius:20px}
+.cq-home-x{position:absolute;top:8px;right:8px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.6);color:inherit;font-weight:800;cursor:pointer}
+.cq-home.m .cq-rim{background:conic-gradient(from 210deg,#EAF4FF,#4FA3FF,#1E3A5F,#BFD6F2,#FFFFFF,#4FA3FF,#EAF4FF)}.cq-home.m .cq-face{background:radial-gradient(circle at 35% 30%,#2F5B8F 0%,#1E3A5F 55%,#0E1726 100%)}
 @keyframes cqUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @keyframes cqFade{to{opacity:1}}
 @keyframes cqSpin{to{transform:rotate(360deg)}}
@@ -3830,7 +3881,7 @@ function retroStats(ym) {
   const { rDays, best } = routineDays(days, tasks, habits);
   const tDone = tasks.filter(x => x.done && inM(x.doneAt || x.date));
   let hN = 0; habits.forEach(h => days.forEach(d => { if (hDone(h, d)) hN++; }));
-  const have = S.profile.badges || {}, bk = RETRO_BADGES.find(k => have[k] && inM(have[k])), b = bk && BADGES.find(x => x[0] === bk);
+  const have = S.profile.badges || {}, bk = RETRO_BADGES.find(k => have[k] && inM(have[k])), b = bk && BL().find(x => x[0] === bk);
   return { month: ym, sent: sent.length, onTime: sent.filter(d => !d.sentAt || !d.due || d.sentAt <= d.due).length, ...workOf(inM, sent), tasks: tDone.length, briefTasks: tDone.filter(x => x.briefId).length, rDays, best, habits: hN, goals: realOnly(S.data.goals).filter(g => g.doneAt && inM(g.doneAt)).length, badge: b ? { name: b[1], desc: b[2] } : null };
 }
 /* dia de rotina cumprida: todas as tarefas do dia feitas; sem tarefas, todos os hábitos do dia feitos */
@@ -3863,7 +3914,7 @@ function retroYearStats(y) {
   const tasks = realOnly(S.data.tasks), habits = realOnly(S.data.habits), { rDays, best } = routineDays(days, tasks, habits);
   const tDone = tasks.filter(x => x.done && inY(x.doneAt || x.date));
   let hN = 0; habits.forEach(h => days.forEach(d => { if (hDone(h, d)) hN++; }));
-  const have = S.profile.badges || {}, got = RETRO_BADGES.filter(k => have[k] && inY(have[k])).map(k => BADGES.find(x => x[0] === k)).filter(Boolean);
+  const have = S.profile.badges || {}, got = RETRO_BADGES.filter(k => have[k] && inY(have[k])).map(k => BL().find(x => x[0] === k)).filter(Boolean);
   return { kind: 'ano', month: y, sent: sent.length, onTime: sent.filter(d => !d.sentAt || !d.due || d.sentAt <= d.due).length, bestMonth, bestMonthN: perM[bestMonth] || 0,
     ...workOf(inY, sent), tasks: tDone.length, briefTasks: tDone.filter(x => x.briefId).length, rDays, best, habits: hN,
     goals: realOnly(S.data.goals).filter(g => g.doneAt && inY(g.doneAt)).length, badges: got.map(b => b[1]), badge: got[0] ? { name: got[0][1], desc: got[0][2] } : null };
@@ -4537,6 +4588,7 @@ function openSettings() {
     <div class="field"><label for="s_name">Seu nome</label><input type="text" id="s_name" name="name" value="${esc(S.profile.name || '')}" placeholder="Como quer ser chamada"></div>
     <div class="field"><label for="s_ig">Seu @ do Instagram <span class="hint" style="display:inline;margin:0">(opcional)</span></label><input type="text" id="s_ig" name="ig" value="${esc(S.profile.ig ? '@' + S.profile.ig : '')}" placeholder="@seuperfil" autocomplete="off" autocapitalize="none"></div>
     <div class="field"><label for="s_wa">Seu WhatsApp <span class="hint" style="display:inline;margin:0">(opcional)</span></label><input type="tel" id="s_wa" name="wa" value="${esc(S.profile.wa || '')}" placeholder="(61) 99999-9999" inputmode="tel" autocomplete="tel" maxlength="20"><span class="hint">Só a equipe do CriaHub vê, pra te ajudar quando precisar.</span></div>
+    <div class="field"><label for="s_fol">Seguidores no seu perfil principal <span class="hint" style="display:inline;margin:0">(opcional)</span></label><input type="number" id="s_fol" name="followers" min="0" step="1" inputmode="numeric" value="${esc(S.profile.followers || '')}" placeholder="Ex.: 2500"><span class="hint">Libera as conquistas de nano, micro e influenciadora.</span></div>
     <div class="field"><label>Seu aniversário <span class="hint" style="display:inline;margin:0">(dia e mês)</span></label><div class="bd-sel">${bdSelects('s_bd', S.profile.bday)}</div></div>
     </div></details>
     <details class="set-g"><summary><span class="set-i">🎨</span><span><b>Aparência</b><small>Claro ou escuro e a cor do app</small></span></summary><div class="set-b">
@@ -4712,7 +4764,7 @@ Regras: português do Brasil; no máximo ${PKM.tone === 'direta' ? 70 : 130} pal
   if (d.act === 'kitcopy') { try { await navigator.clipboard.writeText(kitText()); toast('Texto do mídia kit copiado'); } catch (_) { toast('Não consegui copiar aqui.'); } return; }
   if (d.act === 'kitdl') { const html = kitHtml(), fn = `midia-kit-${(S.profile.name || 'creator').toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'creator'}.html`; if (S.downloads) { try { await S.downloads.save({ filename: fn, data: html }); toast('Mídia kit salvo'); } catch (e) { if (!['declined', 'cancelled'].includes(e?.code)) toast('Não consegui salvar o arquivo.'); } } else { try { await navigator.clipboard.writeText(kitText()); toast('Download indisponível aqui. Copiei o texto.'); } catch (_) {} } return; }
   if (d.hookidea) { const x = S.data.deliveries.find(v => v.id === d.hookidea); if (x && x.hook) { await put('ideas', { id: newId(), title: x.hook, tag: 'Gancho', status: 'nova', notes: `Funcionou em "${x.title}" (${(+x.views).toLocaleString('pt-BR')} views). Tipo: ${x.hookType || '—'}.`, created: new Date().toISOString() }); toast('Gancho salvo nas Ideias'); } return; }
-  if (d.bshare) { const b = BADGES.find(x => x[0] === d.bshare); if (b) { try { await navigator.clipboard.writeText(`Conquista desbloqueada no @criahubapp: ${b[1]}! ${b[2]}. Quem cria, se organiza.`); toast('Copiado. Agora é só postar!'); } catch (_) {} } return; }
+  if (d.bshare) { const b = BL().find(x => x[0] === d.bshare); if (b) { try { await navigator.clipboard.writeText(`Conquista desbloqueada no @criahubapp: ${b[1]}! ${b[2]}. Quem cria, se organiza.`); toast('Copiado. Agora é só postar!'); } catch (_) {} } return; }
   if (d.act === 'scam') { const c = S.ct, txt = (c.scIn || '').trim(), imgs = c.sImgs; if (!txt && !imgs.length) { toast('Cole a mensagem ou envie prints'); return; } await gated('msg', () => ask('scOut', scamPrompt(txt, imgs.length), imgs)); return; }
   if (d.sview) { S.f.sview = d.sview; S.tab = 'estudio'; S.ct.err = ''; render(); window.scrollTo(0, 0); return; }
   if (d.fview) { S.f.fview = d.fview; S.tab = 'financeiro'; render(); window.scrollTo(0, 0); return; }
@@ -4937,7 +4989,7 @@ document.addEventListener('submit', async e => {
     await put('tasks', { id: newId(), title: v, date: S.tab === 'inicio' ? today() : (S.f.day || today()), time: tm || '', done: false, type: ty, ...(cat ? { cat } : {}), created: new Date().toISOString() }); setTimeout(() => $('#qt')?.focus(), 0); return; }
   if (kind === 'quickidea') { const v = f.elements.title.value.trim(); if (!v) return; f.reset(); await put('ideas', { id: newId(), title: v, tag: S.f.idea !== 'todas' ? S.f.idea : ideaTags()[0], status: 'nova', notes: '', created: new Date().toISOString() }); setTimeout(() => $('#qi')?.focus(), 0); return; }
   if (kind === 'settings') { const n = f.elements.name.value.trim(); const bd = bdRead('s_bd'); if (bd === null) { toast('Confira o dia do seu aniversário'); return; } const c = $('#s_color').value; const fr = [...new Set(f.elements.fronts.value.split(',').map(x => x.trim()).filter(Boolean))].slice(0, 6); const csv = (el, max) => el ? [...new Set(el.value.split(',').map(x => x.trim().slice(0, 30)).filter(Boolean))].slice(0, max) : null; const tcs = csv(f.elements.taskCats, 12), its = csv(f.elements.ideaTags, 12); const wm = f.elements.workMode.value, wd = [...f.querySelectorAll('input[name=wd]:checked')].map(x => +x.value); const ws = f.elements.workStart.value, wl = f.elements.workLabel.value.trim().slice(0, 30);
-    closeForm(); await saveProfile({ name: n, ig: igClean(f.elements.ig ? f.elements.ig.value : S.profile.ig), wa: f.elements.wa ? f.elements.wa.value.replace(/[^\d+]/g, '').slice(0, 16) : (S.profile.wa || ''), accent: c, fronts: fr.length ? fr : DEFAULT_FRONTS, ...(tcs ? { taskCats: tcs } : {}), ...(its ? { ideaTags: its } : {}), workMode: wm === 'semana' && !wd.length ? '' : wm === 'alternado' && !ws ? '' : wm, workDays: wd, workStart: ws, workLabel: wl, mei: f.elements.mei.checked, dasValue: +f.elements.dasValue.value || 86.05, meiLimit: +f.elements.meiLimit.value || 81000, meiCnpj: (f.elements.meiCnpj?.value || '').trim(), potReserve: f.elements.potReserve.value === '' ? 0 : +f.elements.potReserve.value, potGear: f.elements.potGear.value === '' ? 0 : +f.elements.potGear.value, potTax: f.elements.potTax.value === '' ? 0 : +f.elements.potTax.value, bday: bd }); toast('Ajustes salvos'); }
+    closeForm(); await saveProfile({ name: n, ...(f.elements.followers ? { followers: Math.max(0, Math.round(+f.elements.followers.value || 0)) } : {}), ig: igClean(f.elements.ig ? f.elements.ig.value : S.profile.ig), wa: f.elements.wa ? f.elements.wa.value.replace(/[^\d+]/g, '').slice(0, 16) : (S.profile.wa || ''), accent: c, fronts: fr.length ? fr : DEFAULT_FRONTS, ...(tcs ? { taskCats: tcs } : {}), ...(its ? { ideaTags: its } : {}), workMode: wm === 'semana' && !wd.length ? '' : wm === 'alternado' && !ws ? '' : wm, workDays: wd, workStart: ws, workLabel: wl, mei: f.elements.mei.checked, dasValue: +f.elements.dasValue.value || 86.05, meiLimit: +f.elements.meiLimit.value || 81000, meiCnpj: (f.elements.meiCnpj?.value || '').trim(), potReserve: f.elements.potReserve.value === '' ? 0 : +f.elements.potReserve.value, potGear: f.elements.potGear.value === '' ? 0 : +f.elements.potGear.value, potTax: f.elements.potTax.value === '' ? 0 : +f.elements.potTax.value, bday: bd }); toast('Ajustes salvos'); }
 });
 
 /* ================= abertura + boas-vindas ================= */
@@ -6065,6 +6117,7 @@ document.addEventListener('click', e => {
 }, true);
 window.criahubGoContas = () => { if (sheet) closeForm(); S.tab = 'marcas'; S.f.mview = 'contas'; render(); window.scrollTo(0, 0); };
 if (location.hash === '#painel') { try { sessionStorage.setItem('criahub:admtab', 'radar'); } catch (_) {} let n = 0; const t = setInterval(() => { try { history.replaceState(null, '', location.pathname); } catch (_) {} if (window.criahubOpenPainel && (window.criahubOpenPainel(), document.getElementById('painelLayer'))) clearInterval(t); else if (++n > 30) clearInterval(t); }, 500); }
+if (location.hash === '#conquistas') setTimeout(() => { try { history.replaceState(null, '', location.pathname); } catch (_) {} const c = S.profile.cqNew; if (c && typeof cqUnlock === 'function') { saveProfile({ cqNew: null }); cqUnlock(c.id, true); } }, 1800);
 if (location.hash === '#contas') setTimeout(() => { try { history.replaceState(null, '', location.pathname); } catch (_) {} window.criahubGoContas(); }, 1500);
 function openWarmPlan() {
   const p = wPlan(); WP = p.sessions.map(x => ({ ...x }));
