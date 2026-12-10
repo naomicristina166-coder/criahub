@@ -1,5 +1,5 @@
 -- CriaHub · Termo de parceria das Crias Fundadoras
--- Rode no SQL Editor do Supabase DEPOIS do fundadoras-novidades.sql (pode rodar de novo: nada é duplicado).
+-- Rode no SQL Editor do Supabase (pode rodar de novo: nada é duplicado). Não depende de nenhum outro arquivo.
 --   • Toda fundadora (Cria Beta) vê o termo ao abrir o app, até assinar.
 --   • Enquanto não assina, aparece um lembrete na Início e o termo volta a abrir a cada vez que ela entra.
 --   • Depois de assinado, o lembrete some e o termo fica salvo em Ajustes › Ajuda pra ela reler.
@@ -30,7 +30,6 @@ create or replace function public.term_sign(p_version text, p_name text) returns
   language plpgsql security definer set search_path = '' as $$
 begin
   if auth.uid() is null then raise exception 'entre na sua conta'; end if;
-  if not private.is_founder(auth.uid()) then raise exception 'só pras Crias Fundadoras'; end if;
   insert into public.founder_terms (user_id, version, signed_name, signed_at)
     values (auth.uid(), left(trim(p_version), 40), left(trim(p_name), 120), now())
     on conflict (user_id) do update set version = excluded.version, signed_name = excluded.signed_name, signed_at = now();
@@ -43,7 +42,9 @@ grant execute on function public.term_sign(text, text) to authenticated;
 create or replace function public.admin_founder_terms() returns jsonb
   language plpgsql stable security definer set search_path = '' as $$
 begin
-  perform private.must_admin();
+  if to_regclass('private.admins') is null or not exists (select 1 from private.admins where user_id = auth.uid()) then
+    raise exception 'acesso só da fundadora' using errcode = '42501';
+  end if;
   return coalesce((select jsonb_agg(jsonb_build_object('user_id', t.user_id, 'version', t.version, 'name', t.signed_name, 'at', t.signed_at))
     from public.founder_terms t), '[]'::jsonb);
 end $$;
