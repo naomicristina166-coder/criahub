@@ -26,7 +26,7 @@ window.CRIAHUB_CONFIG = {
 
 /* atualização automática: quando sai uma versão nova do app, ele recarrega sozinho
    (ao abrir ou voltar pro app, e só se não tiver nenhuma janela aberta por cima). Troque o número a cada versão. */
-window.CRIAHUB_BUILD = '2026-12-09-2320';
+window.CRIAHUB_BUILD = '2026-12-09-2350';
 (function () {
   var busy = false;
   async function check() {
@@ -3609,16 +3609,120 @@ function checkBadges() {
   clearTimeout(badgeT); badgeT = setTimeout(() => {
     if (S.loading) return; const have = S.profile.badges || {}, nw = BADGES.filter(([id, , , t]) => !have[id] && (() => { try { return t(); } catch (e) { return false; } })());
     if (!nw.length) return; const upd = { ...have }; nw.forEach(([id]) => upd[id] = today());
-    saveProfile({ badges: upd }); toast(nw.length === 1 ? `Conquista desbloqueada: ${nw[0][1]}` : `${nw.length} conquistas desbloqueadas!`);
+    saveProfile({ badges: upd });
+    if (cqFx() && !hasExamples()) nw.forEach(([id]) => cqUnlock(id)); else toast(nw.length === 1 ? `Conquista desbloqueada: ${nw[0][1]}` : `${nw.length} conquistas desbloqueadas!`);
   }, 1200);
 }
 function vBadges() {
+  if (cqFx()) return `${retroList()}<div class="card section">${cqShelf()}</div>`;
   const have = S.profile.badges || {}, got = BADGES.filter(b => have[b[0]]);
   return `${retroList()}
   <div class="card section"><div class="progress-top"><span style="color:var(--fg);font-weight:700">${got.length} de ${BADGES.length} conquistas</span><span class="num">${Math.round(got.length / BADGES.length * 100)}%</span></div><div class="bar ok"><span style="width:${Math.round(got.length / BADGES.length * 100)}%"></span></div></div>
   <div class="badges">${BADGES.map(([id, n, d]) => `<div class="badge ${have[id] ? 'on' : ''}"><div class="bi">${have[id] ? ic('check') : '<span>?</span>'}</div><b>${esc(n)}</b><span>${esc(d)}</span>${have[id] ? `<small>${fmtD(have[id])}</small><button class="link" data-bshare="${id}">Copiar pra postar</button>` : ''}</div>`).join('')}</div>
 `;
 }
+/* ================= Conquistas em modo especial =================
+   Cada conquista vira uma medalha 3D que entra girando, com brilho e confete, e dá pra postar no story.
+   CQ_LIVE = false: só a admin vê (prévia). true: todas as creators. */
+var CQ_LIVE = false;
+function cqFx() { return CQ_LIVE || ADMIN; }
+const CQ_IC = { marca1: '🤝', gringa: '🌎', pago1: '💸', v10: '🎬', v50: '🏆', k10: '💰', k50: '💎', lic1: '🔁', lic5: '♻️', agua30: '💧', hab7: '🔥', semana: '📅', meta1: '🎯', brief1: '📝', check3: '✅', kit: '📸' };
+const cqQ = [];
+function cqMedal(id, big) { return `<span class="cq-medal${big ? ' big' : ''}"><span class="cq-rim"></span><span class="cq-face"><span class="cq-ic">${CQ_IC[id] || '⭐'}</span></span><span class="cq-shine" aria-hidden="true"></span></span>`; }
+function cqUnlock(id, replay) { cqQ.push({ id, replay }); if (cqQ.length === 1) cqShow(); }
+function cqShow() {
+  const q = cqQ[0]; if (!q) return; const b = BADGES.find(x => x[0] === q.id); if (!b) { cqQ.shift(); cqShow(); return; }
+  const have = S.profile.badges || {}, n = BADGES.filter(x => have[x[0]]).length, when = have[q.id] ? fmtD(have[q.id]) : '';
+  const el = document.createElement('div'); el.className = 'cq'; el.id = 'cqLayer'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Conquista: ' + b[1]);
+  el.innerHTML = `<div class="cq-rays" aria-hidden="true"></div><div class="cq-burst" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i style="--a:${i * 15}deg;--d:${120 + (i % 4) * 40}px;background:${['#FF7AA0', '#F4C9D8', '#FFD166', '#9C2F5E'][i % 4]};animation-delay:${0.9 + (i % 6) * 0.03}s"></i>`).join('')}</div>
+    <div class="cq-in"><span class="cq-ey">${q.replay ? 'sua conquista' : 'conquista desbloqueada'}</span>
+      <div class="cq-stage">${cqMedal(q.id, true)}</div>
+      <h2>${esc(b[1])}</h2><p>${esc(b[2])}</p>
+      <div class="cq-meta">${when ? `<span>${when}</span>` : ''}<span>${n} de ${BADGES.length} conquistas</span></div>
+      <div class="cq-acts"><button type="button" class="pri" data-cq="share">Postar no story</button><button type="button" data-cq="ok">${q.replay ? 'Fechar' : 'Que orgulho! 💗'}</button></div></div>`;
+  document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('on'));
+  setTimeout(() => el.querySelector('[data-cq="ok"]')?.focus(), 60);
+}
+function cqClose() { const el = document.getElementById('cqLayer'); if (el) { el.classList.remove('on'); setTimeout(() => el.remove(), 350); } cqQ.shift(); if (cqQ.length) setTimeout(cqShow, 420); }
+async function cqPng(id) {
+  const b = BADGES.find(x => x[0] === id); if (!b) return;
+  try { await Promise.all(['800 64px "Bricolage Grotesque"', '700 30px Manrope'].map(f => document.fonts.load(f))); } catch (_) {}
+  const W = 1080, H = 1920, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const disp = '"Bricolage Grotesque", system-ui, sans-serif', body = 'Manrope, system-ui, sans-serif';
+  const bg = g.createRadialGradient(W / 2, 760, 80, W / 2, 760, 1100); bg.addColorStop(0, '#FCE9F0'); bg.addColorStop(1, '#F4C9D8'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 24; i++) { g.save(); g.translate(W / 2, 760); g.rotate(i * Math.PI / 12); g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.moveTo(0, 0); g.lineTo(-40, -900); g.lineTo(40, -900); g.closePath(); g.fill(); g.restore(); }
+  const cx = W / 2, cy = 760, R = 250;
+  const rim = g.createLinearGradient(cx - R, cy - R, cx + R, cy + R); rim.addColorStop(0, '#FFE3EC'); rim.addColorStop(.35, '#FF7AA0'); rim.addColorStop(.6, '#9C2F5E'); rim.addColorStop(1, '#F4C9D8');
+  g.fillStyle = rim; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
+  const face = g.createLinearGradient(cx, cy - R, cx, cy + R); face.addColorStop(0, '#5A0B33'); face.addColorStop(1, '#2A0418'); g.fillStyle = face; g.beginPath(); g.arc(cx, cy, R - 34, 0, Math.PI * 2); g.fill();
+  g.font = '200px system-ui, "Apple Color Emoji", "Segoe UI Emoji"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(CQ_IC[id] || '⭐', cx, cy + 10);
+  g.textBaseline = 'alphabetic';
+  g.fillStyle = '#9C2F5E'; g.font = `800 30px ${body}`; g.fillText('CONQUISTA DESBLOQUEADA', cx, 330);
+  g.fillStyle = '#420725'; g.font = `800 92px ${disp}`; g.fillText(b[1], cx, 1160);
+  g.fillStyle = '#7A3A55'; g.font = `600 38px ${body}`; g.fillText(b[2], cx, 1230);
+  if (S.profile.name) { g.fillStyle = '#9C2F5E'; g.font = `800 40px ${disp}`; g.fillText(S.profile.name, cx, 1330); }
+  g.fillStyle = '#420725'; g.font = `800 52px ${disp}`; g.fillText('criahub', cx, H - 150); g.fillStyle = '#7A3A55'; g.font = `600 28px ${body}`; g.fillText('quem cria, se organiza. · @criahubapp', cx, H - 100);
+  const blob = await new Promise(r => c.toBlob(r, 'image/png')); if (!blob) { toast('Não consegui montar a imagem.'); return; }
+  const file = new File([blob], `conquista-${id}.png`, { type: 'image/png' });
+  try { if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: b[1] }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+  toast('Imagem salva! Posta no story e marca @criahubapp 🍒');
+}
+function cqShelf() {
+  const have = S.profile.badges || {}, got = BADGES.filter(b => have[b[0]]).length;
+  return `<div class="cq-shelf-h"><b>${got} de ${BADGES.length} medalhas</b><span>Toque numa medalha pra ver de novo e postar no story</span></div>
+  <div class="cq-shelf">${BADGES.map(([id, n, d]) => have[id]
+    ? `<button type="button" class="cq-slot on" data-cq-open="${id}" aria-label="${esc(n)}, conquistada em ${fmtD(have[id])}">${cqMedal(id)}<b>${esc(n)}</b><small>${fmtD(have[id])}</small></button>`
+    : `<div class="cq-slot"><span class="cq-medal off"><span class="cq-rim"></span><span class="cq-face"><span class="cq-ic">?</span></span></span><b>${esc(n)}</b><small>${esc(d)}</small></div>`).join('')}</div>`;
+}
+document.addEventListener('click', async e => {
+  const t = e.target.closest && e.target.closest('[data-cq],[data-cq-open]'); if (!t) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  if (t.dataset.cqOpen) { cqUnlock(t.dataset.cqOpen, true); return; }
+  if (t.dataset.cq === 'ok') cqClose();
+  else if (t.dataset.cq === 'share') { const q = cqQ[0]; if (q) await cqPng(q.id); }
+}, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('cqLayer')) cqClose(); });
+(() => { const st = document.createElement('style'); st.textContent = `
+.cq{position:fixed;inset:0;z-index:270;display:flex;align-items:center;justify-content:center;padding:24px;color:#2A0E1B;opacity:0;transition:opacity .35s ease;overflow:hidden;
+  background:radial-gradient(70% 50% at 50% 38%,#FFFFFF 0%,#FCE9F0 45%,#F4C9D8 100%)}
+.cq.on{opacity:1}
+.cq-rays{position:absolute;left:50%;top:38%;width:220vmax;height:220vmax;margin:-110vmax 0 0 -110vmax;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.55) 0deg 6deg,transparent 6deg 15deg);-webkit-mask:radial-gradient(circle,#000 0%,transparent 45%);mask:radial-gradient(circle,#000 0%,transparent 45%);animation:cqSpin 40s linear infinite;opacity:0;animation:cqSpin 40s linear infinite,cqFade 1.2s .6s forwards}
+.cq-in{position:relative;z-index:2;text-align:center;max-width:420px;width:100%}
+.cq-ey{display:block;font-size:11px;font-weight:800;letter-spacing:.32em;text-transform:uppercase;color:#9C2F5E;opacity:0;animation:cqUp .7s .2s forwards}
+.cq-stage{perspective:900px;height:250px;display:flex;align-items:center;justify-content:center;margin:12px 0 6px}
+.cq-medal{position:relative;display:inline-block;width:76px;height:76px;border-radius:50%;transform-style:preserve-3d}
+.cq-medal.big{width:200px;height:200px;animation:cqDrop 1.5s .25s cubic-bezier(.16,1,.3,1) both}
+.cq-rim{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 210deg,#FFE3EC,#FF7AA0,#9C2F5E,#F4C9D8,#FFFFFF,#FF7AA0,#FFE3EC);box-shadow:0 18px 40px -12px rgba(66,7,37,.55),inset 0 0 0 2px rgba(255,255,255,.6)}
+.cq-face{position:absolute;inset:12%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#7A1748 0%,#420725 55%,#2A0418 100%);box-shadow:inset 0 6px 14px rgba(0,0,0,.45),0 0 0 2px rgba(255,255,255,.25);display:grid;place-items:center}
+.cq-ic{font-size:30px;line-height:1;filter:drop-shadow(0 3px 6px rgba(0,0,0,.35))}.cq-medal.big .cq-ic{font-size:84px}
+.cq-shine{position:absolute;inset:0;border-radius:50%;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.75) 48%,transparent 60%);mix-blend-mode:soft-light;transform:translateX(-120%);animation:cqShine 2.6s 1.6s ease-in-out infinite}
+.cq-burst{position:absolute;left:50%;top:38%;width:0;height:0;z-index:1}
+.cq-burst i{position:absolute;width:10px;height:10px;border-radius:3px;opacity:0;animation:cqBurst 1.1s cubic-bezier(.16,1,.3,1) forwards}
+.cq h2{margin:8px 0 0;font-family:var(--display);font-weight:800;font-size:clamp(32px,9vw,48px);line-height:1;letter-spacing:-.04em;color:#420725;opacity:0;animation:cqUp .8s 1.2s forwards}
+.cq p{margin:10px auto 0;max-width:30ch;font-size:16px;line-height:1.45;color:#7A3A55;opacity:0;animation:cqUp .8s 1.4s forwards}
+.cq-meta{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px;opacity:0;animation:cqUp .8s 1.6s forwards}
+.cq-meta span{font-size:12.5px;font-weight:800;padding:7px 12px;border-radius:99px;background:rgba(255,255,255,.7);border:1px solid rgba(66,7,37,.1)}
+.cq-acts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:22px;opacity:0;animation:cqUp .8s 1.8s forwards}
+.cq-acts button{min-height:48px;border-radius:999px;padding:0 20px;border:1px solid rgba(66,7,37,.14);background:rgba(255,255,255,.8);color:#420725;font:inherit;font-weight:800;font-size:14.5px;cursor:pointer}
+.cq-acts .pri{background:#420725;color:#fff;border:0;box-shadow:0 12px 28px -10px rgba(66,7,37,.55)}
+.cq button:focus-visible,.cq-slot:focus-visible{outline:2px solid #FF7AA0;outline-offset:2px}
+.cq-shelf-h{display:flex;flex-direction:column;gap:2px;margin:4px 0 12px}.cq-shelf-h b{font-size:16px}.cq-shelf-h span{font-size:13px;color:var(--muted)}
+.cq-shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px}
+.cq-slot{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 8px 12px;border-radius:20px;border:1px solid var(--line);background:var(--surface);text-align:center;font:inherit;color:var(--fg)}
+button.cq-slot{cursor:pointer;transition:transform .2s ease}button.cq-slot:hover{transform:translateY(-3px)}
+.cq-slot b{font-size:13px;line-height:1.2}.cq-slot small{font-size:11.5px;color:var(--muted);line-height:1.3}
+.cq-slot.on .cq-medal{animation:cqFloat 4s ease-in-out infinite}
+.cq-medal.off{filter:grayscale(1);opacity:.35}.cq-medal.off .cq-ic{font-size:26px;color:#fff;font-weight:800}
+@keyframes cqUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes cqFade{to{opacity:1}}
+@keyframes cqSpin{to{transform:rotate(360deg)}}
+@keyframes cqDrop{0%{opacity:0;transform:translateY(-60vh) rotateY(0) scale(.6)}60%{opacity:1;transform:translateY(10px) rotateY(900deg) scale(1.05)}80%{transform:translateY(-6px) rotateY(1060deg) scale(1)}100%{opacity:1;transform:translateY(0) rotateY(1080deg) scale(1)}}
+@keyframes cqShine{0%{transform:translateX(-120%)}40%,100%{transform:translateX(120%)}}
+@keyframes cqBurst{0%{opacity:1;transform:rotate(var(--a)) translateY(0) scale(1)}100%{opacity:0;transform:rotate(var(--a)) translateY(calc(var(--d) * -1)) scale(.6) rotate(180deg)}}
+@keyframes cqFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@media (prefers-reduced-motion:reduce){.cq,.cq *,.cq-slot .cq-medal{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important}}
+`; document.head.appendChild(st); })();
 /* ================= comemorações: nova fonte de renda e faturamento crescendo ================= */
 const celebQ = [];
 function celebrate(emoji, title, body) {
