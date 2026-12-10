@@ -26,7 +26,7 @@ window.CRIAHUB_CONFIG = {
 
 /* atualização automática: quando sai uma versão nova do app, ele recarrega sozinho
    (ao abrir ou voltar pro app, e só se não tiver nenhuma janela aberta por cima). Troque o número a cada versão. */
-window.CRIAHUB_BUILD = '2026-12-10-0045';
+window.CRIAHUB_BUILD = '2026-12-10-0100';
 (function () {
   var busy = false;
   async function check() {
@@ -375,7 +375,7 @@ window.CRIAHUB_BUILD = '2026-12-10-0045';
   window.criahubAlarm = {
     async set(at, title, body, tag) { if (!pushOn()) return null; try { const { data, error } = await sb.from('warm_alerts').insert({ send_at: new Date(at).toISOString(), title, body, tag, url: '/#contas' }).select('id').single(); return error ? null : data.id; } catch (_) { return null; } },
     async clear(id) { if (!id) return; try { await sb.from('warm_alerts').delete().eq('id', id); } catch (_) {} },
-    async show(title, body, tag, loud) { try { if (!('Notification' in window) || Notification.permission !== 'granted' || !('serviceWorker' in navigator)) return; const reg = (await navigator.serviceWorker.getRegistration('/')) || (await swReg()); if (reg) await reg.showNotification(title, { body, tag, renotify: !!loud, silent: !loud, requireInteraction: !!loud, vibrate: loud ? [400, 200, 400, 200, 800] : undefined, data: { url: '/#contas' } }); } catch (_) {} },
+    async show(title, body, tag, loud, url) { try { if (!('Notification' in window) || Notification.permission !== 'granted' || !('serviceWorker' in navigator)) return; const reg = (await navigator.serviceWorker.getRegistration('/')) || (await swReg()); if (reg) await reg.showNotification(title, { body, tag, renotify: !!loud, silent: !loud, requireInteraction: !!loud, vibrate: loud ? [400, 200, 400, 200, 800] : undefined, data: { url: url || '/#contas' } }); } catch (_) {} },
     async close(tag) { try { const reg = await navigator.serviceWorker.getRegistration('/'); if (reg) (await reg.getNotifications({ tag })).forEach(n => n.close()); } catch (_) {} }
   };
   const pushRefresh = () => document.querySelectorAll('[data-pushbox]').forEach(el => { const t = document.createElement('div'); t.innerHTML = window.criahubPushUI(el.dataset.pushbox); el.replaceWith(t.firstElementChild); });
@@ -1469,6 +1469,7 @@ function vHome() {
     <h1>${greeting()}${name ? `, <em>${esc(name)}</em>` : ''}.</h1>
   </div>
   ${termoPending() ? termoBanner() : ''}
+  ${cqHome()}
   ${manOk() && !S.profile.guiaSeen ? `<button class="guia-cta" data-act="manual"><span class="gi">📖</span><span><b>Guia da Fundadora</b><small>${manDoneCount() ? `${manDoneCount()} de ${MANUAL.length} aulas lidas · continuar` : 'Novidade pra você: tudo sobre o CriaHub em 8 aulas'}</small></span><span class="go">›</span></button>` : ''}
   ${!isEmpty() ? `${fronts().length > 1 ? frontBar() : ''}${homePanel(upcoming, toReceive, gotMonth)}` : ''}
   ${homeBday()}
@@ -3612,7 +3613,7 @@ function checkBadges() {
     if (S.loading) return; const have = S.profile.badges || {}, nw = BADGES.filter(([id, , , t]) => !have[id] && (() => { try { return t(); } catch (e) { return false; } })());
     if (!nw.length) return; const upd = { ...have }; nw.forEach(([id]) => upd[id] = today());
     saveProfile({ badges: upd });
-    if (cqFx() && !hasExamples()) nw.forEach(([id]) => cqUnlock(id)); else toast(nw.length === 1 ? `Conquista desbloqueada: ${nw[0][1]}` : `${nw.length} conquistas desbloqueadas!`);
+    if (cqFx() && !hasExamples()) { nw.forEach(([id]) => cqUnlock(id)); cqNotify(nw[nw.length - 1][0], nw.length); } else toast(nw.length === 1 ? `Conquista desbloqueada: ${nw[0][1]}` : `${nw.length} conquistas desbloqueadas!`);
   }, 1200);
 }
 function vBadges() {
@@ -3737,6 +3738,18 @@ async function cqShare(id, btn) {
   } catch (_) { await cqPng(id); }
   finally { if (btn) { btn.disabled = false; btn.textContent = old; } }
 }
+/* aviso da conquista: notificação no celular e um cartão na Início que some depois de aberto (ou em 3 dias) */
+function cqNotify(id, n) {
+  const b = BADGES.find(x => x[0] === id); if (!b) return;
+  saveProfile({ cqNew: { id, at: today(), n } });
+  try { if (window.criahubAlarm) window.criahubAlarm.show(`${CQ_IC[id] || '🏅'} Conquista desbloqueada!`, n > 1 ? `${b[1]} e mais ${n - 1}. Abre o CriaHub pra ver suas medalhas.` : `${b[1]}: ${b[2]}. Abre o CriaHub pra ver sua medalha.`, 'conquista-' + id, false, '/#conquistas'); } catch (_) {}
+}
+function cqHome() {
+  const c = S.profile.cqNew; if (!c || !cqFx()) return '';
+  if (addDays(c.at, 3) < today()) return '';
+  const b = BADGES.find(x => x[0] === c.id); if (!b) return '';
+  return `<div class="cq-home${isMan() ? ' m' : ''}"><button type="button" class="cq-home-go" data-cq-home="open">${cqMedal(c.id)}<span><small>${c.n > 1 ? `${c.n} conquistas novas!` : 'conquista nova!'}</small><b>${esc(b[1])}</b><em>Toque pra ver sua medalha e postar no story</em></span></button><button type="button" class="cq-home-x" data-cq-home="x" aria-label="Fechar aviso">✕</button></div>`;
+}
 function cqShelf() {
   const have = S.profile.badges || {}, got = BADGES.filter(b => have[b[0]]).length;
   return `<div class="cq-shelf-h"><b>${got} de ${BADGES.length} medalhas</b><span>Toque numa medalha pra ver de novo e postar no story</span></div>
@@ -3745,8 +3758,9 @@ function cqShelf() {
     : `<div class="cq-slot"><span class="cq-medal off"><span class="cq-rim"></span><span class="cq-face"><span class="cq-ic">?</span></span></span><b>${esc(n)}</b><small>${esc(d)}</small></div>`).join('')}</div>`;
 }
 document.addEventListener('click', async e => {
-  const t = e.target.closest && e.target.closest('[data-cq],[data-cq-open]'); if (!t) return;
+  const t = e.target.closest && e.target.closest('[data-cq],[data-cq-open],[data-cq-home]'); if (!t) return;
   e.stopImmediatePropagation(); e.preventDefault();
+  if (t.dataset.cqHome) { const c = S.profile.cqNew; await saveProfile({ cqNew: null }); if (t.dataset.cqHome === 'open' && c) cqUnlock(c.id, true); return; }
   if (t.dataset.cqOpen) { cqUnlock(t.dataset.cqOpen, true); return; }
   if (t.dataset.cq === 'ok') cqClose();
   else if (t.dataset.cq === 'share') { const q = cqQ[0]; if (q) await cqShare(q.id, t); }
@@ -3788,6 +3802,17 @@ button.cq-slot{cursor:pointer;transition:transform .2s ease}button.cq-slot:hover
 .cq.m .cq-rim,.cq-shelf.m .cq-rim{background:conic-gradient(from 210deg,#EAF4FF,#4FA3FF,#1E3A5F,#BFD6F2,#FFFFFF,#4FA3FF,#EAF4FF);box-shadow:0 18px 40px -12px rgba(14,23,38,.5),inset 0 0 0 2px rgba(255,255,255,.6)}
 .cq.m .cq-face,.cq-shelf.m .cq-face{background:radial-gradient(circle at 35% 30%,#2F5B8F 0%,#1E3A5F 55%,#0E1726 100%)}
 .cq.m button:focus-visible{outline-color:#4FA3FF}
+.cq-home{position:relative;margin:4px 0 14px;border-radius:20px;background:linear-gradient(120deg,#FCE9F0,#F4C9D8);box-shadow:0 10px 26px -14px rgba(66,7,37,.45);animation:cqUp .6s ease both}
+.cq-home.m{background:linear-gradient(120deg,#EAF2FB,#CFE0F5)}
+.cq-home-go{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:14px;width:100%;padding:14px 46px 14px 14px;cursor:pointer;color:#420725}
+.cq-home.m .cq-home-go{color:#0E1726}
+.cq-home-go .cq-medal{flex:none;width:58px;height:58px;animation:cqFloat 4s ease-in-out infinite}.cq-home-go .cq-ic{font-size:24px}
+.cq-home-go small{display:block;font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;opacity:.75}
+.cq-home-go b{display:block;font-family:var(--display);font-size:18px;line-height:1.15;margin-top:2px}
+.cq-home-go em{display:block;font-style:normal;font-size:12.5px;opacity:.8;margin-top:2px}
+.cq-home-go:focus-visible{outline:2px solid #FF7AA0;outline-offset:2px;border-radius:20px}
+.cq-home-x{position:absolute;top:8px;right:8px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.6);color:inherit;font-weight:800;cursor:pointer}
+.cq-home.m .cq-rim{background:conic-gradient(from 210deg,#EAF4FF,#4FA3FF,#1E3A5F,#BFD6F2,#FFFFFF,#4FA3FF,#EAF4FF)}.cq-home.m .cq-face{background:radial-gradient(circle at 35% 30%,#2F5B8F 0%,#1E3A5F 55%,#0E1726 100%)}
 @keyframes cqUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @keyframes cqFade{to{opacity:1}}
 @keyframes cqSpin{to{transform:rotate(360deg)}}
@@ -6075,6 +6100,7 @@ document.addEventListener('click', e => {
 }, true);
 window.criahubGoContas = () => { if (sheet) closeForm(); S.tab = 'marcas'; S.f.mview = 'contas'; render(); window.scrollTo(0, 0); };
 if (location.hash === '#painel') { try { sessionStorage.setItem('criahub:admtab', 'radar'); } catch (_) {} let n = 0; const t = setInterval(() => { try { history.replaceState(null, '', location.pathname); } catch (_) {} if (window.criahubOpenPainel && (window.criahubOpenPainel(), document.getElementById('painelLayer'))) clearInterval(t); else if (++n > 30) clearInterval(t); }, 500); }
+if (location.hash === '#conquistas') setTimeout(() => { try { history.replaceState(null, '', location.pathname); } catch (_) {} const c = S.profile.cqNew; if (c && typeof cqUnlock === 'function') { saveProfile({ cqNew: null }); cqUnlock(c.id, true); } }, 1800);
 if (location.hash === '#contas') setTimeout(() => { try { history.replaceState(null, '', location.pathname); } catch (_) {} window.criahubGoContas(); }, 1500);
 function openWarmPlan() {
   const p = wPlan(); WP = p.sessions.map(x => ({ ...x }));
