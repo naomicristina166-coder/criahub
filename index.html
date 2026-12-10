@@ -26,7 +26,7 @@ window.CRIAHUB_CONFIG = {
 
 /* atualização automática: quando sai uma versão nova do app, ele recarrega sozinho
    (ao abrir ou voltar pro app, e só se não tiver nenhuma janela aberta por cima). Troque o número a cada versão. */
-window.CRIAHUB_BUILD = '2026-12-10-0115';
+window.CRIAHUB_BUILD = '2026-12-10-0900';
 (function () {
   var busy = false;
   async function check() {
@@ -5122,7 +5122,7 @@ const DREAM_SUGG = ['Viver só de conteúdo', 'Fechar com a marca dos sonhos', '
 const dArea = k => DREAM_AREAS.find(a => a[0] === k) || DREAM_AREAS[6];
 let DR = null; /* sonho aberto no formulário */
 /* Vision Board animado: false = prévia só pra admin. true = todas as creators. */
-var VB_LIVE = false;
+var VB_LIVE = true;
 function vbFx() { return VB_LIVE || ADMIN; }
 const VB_QUOTES = [
   'Quem cria, se organiza. E quem se organiza, realiza.',
