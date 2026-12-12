@@ -7502,7 +7502,7 @@ function openAff() {
    A assinatura vai pro Supabase (supabase/termo-fundadoras.sql) e também fica no perfil dela. */
 var TERMO_V = 'v1-2026-12-09';
 /* false = prévia: só a admin vê o termo (como se fosse fundadora). true = todas as Crias Fundadoras veem. */
-var TERMO_LIVE = false;
+var TERMO_LIVE = true;
 function termoWho() { return TERMO_LIVE ? FOUNDER : ADMIN; }
 var TERMO = undefined, TERMO_AUTO = false;
 function termoSigned() { const p = S.profile.termoFund; return !!((TERMO && TERMO.version === TERMO_V) || (p && p.v === TERMO_V)); }
