@@ -29,6 +29,8 @@ const PRICES: Record<string, { name: string; value: number; months: number; note
   pro_mensal: { name: 'CriaHub Pro (mensal)', value: 29.90, months: 1, note: 'Pro mensal', annual: false },
   pro_anual: { name: 'CriaHub Pro (anual)', value: 239.00, months: 12, note: 'Pro anual', annual: true },
 };
+// último dia do preço de Cria Fundadora (igual ao PAY_FOUNDER_END do index.html)
+const FOUNDER_END = '2026-12-31';
 // versões só Pix: mensal (assinatura no Pix) e anual à vista no Pix
 for (const k of Object.keys(PRICES)) PRICES[k + '_pix'] = { ...PRICES[k], name: PRICES[k].name.replace(')', ' · Pix)'), note: PRICES[k].note + ' · Pix' };
 
@@ -50,7 +52,8 @@ async function setup(req: Request) {
   const old = new Map((have || []).map((x: any) => [x.key, x.asaas_id]));
   const out: Record<string, string> = {};
   for (const [key, p] of Object.entries(PRICES)) {
-    const base = { name: p.name, description: 'Assinatura do CriaHub Pro. Use o mesmo e-mail da sua conta do CriaHub.', value: p.value, dueDateLimitDays: 3, notificationEnabled: true, externalReference: key };
+    const base: Record<string, unknown> = { name: p.name, description: 'Assinatura do CriaHub Pro. Use o mesmo e-mail da sua conta do CriaHub.', value: p.value, dueDateLimitDays: 3, notificationEnabled: true, externalReference: key };
+    if (key.startsWith('fund_')) base.endDate = FOUNDER_END;   // preço de Cria Fundadora: o link fecha sozinho depois dessa data
     const pix = key.endsWith('_pix');
     const tries = pix
       ? (p.annual ? [{ ...base, billingType: 'PIX', chargeType: 'DETACHED' }] : [{ ...base, billingType: 'PIX', chargeType: 'RECURRENT', subscriptionCycle: 'MONTHLY' }, { ...base, billingType: 'PIX', chargeType: 'DETACHED', description: 'CriaHub Pro por 1 mês, no Pix. Use o mesmo e-mail da sua conta do CriaHub.' }])
