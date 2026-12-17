@@ -297,7 +297,11 @@ Tom: leve, manhã corrida</div>
 .bu.ch{align-self:flex-start;background:#fff;color:var(--vi);border-radius:20px 20px 20px 6px}
 .bu.ch b{display:block;font:700 12px Poppins,sans-serif;color:var(--rv)}
 .fim{text-align:center;padding:110px 0 70px;position:relative;overflow:hidden;isolation:isolate}
-.fim .bg{opacity:.3}
+.fimw{position:relative;overflow:hidden;isolation:isolate}
+.fimw>.bg{opacity:.42}
+.fimw>.bg .col{width:210px}
+.fimw::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(var(--vi) 0%,rgba(66,7,37,.6) 14%,rgba(66,7,37,.55) 80%,rgba(66,7,37,.92))}
+.duv,.fim{position:relative}
 .fim h2{max-width:16em;margin:0 auto 14px}
 .slog{font:700 22px Poppins,sans-serif;color:var(--rv);margin:0 0 28px}
 footer{text-align:center;padding:24px;font-size:14px;color:var(--rc)}
@@ -305,6 +309,8 @@ footer{text-align:center;padding:24px;font-size:14px;color:var(--rc)}
 .conf i{position:absolute;top:-20px;width:10px;height:16px;border-radius:3px;animation:cf 2.6s linear forwards}
 @keyframes cf{to{transform:translateY(110vh) rotate(720deg)}}
 </style>
+<div class="fimw">
+  <div class="bg" id="bg2" aria-hidden="true"></div>
 <section class="duv">
   <div class="w">
     <h2 class="rv">Pergunta pra gente.</h2>
@@ -314,13 +320,13 @@ footer{text-align:center;padding:24px;font-size:14px;color:var(--rc)}
   </div>
 </section>
 <section class="fim">
-  <div class="bg" id="bg2" aria-hidden="true"></div>
   <div class="w">
     <h2 class="rv">Agora é a sua vez de cuidar da sua carreira do jeito que ela merece.</h2>
     <p class="slog rv">quem cria, se organiza. 🍒</p>
     <a class="btn b1" href="https://criahub.app.br">Vem ser cria também</a>
   </div>
 </section>
+</div>
 <div class="modal" id="modal" role="dialog" aria-label="Vídeo"><button class="fx" id="fx" aria-label="Fechar">✕</button><video id="mv" controls playsinline></video></div>
 <footer>@criahubapp · @naomicristinna_ · criahub.app.br</footer>
 
