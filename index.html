@@ -7346,7 +7346,7 @@ const affBrl = v => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
 const affMonth = m => { const d = new Date(String(m).slice(0, 10) + 'T12:00:00'); const t = d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }); return t.charAt(0).toUpperCase() + t.slice(1); };
 function affLinks() {
   const c = AFF ? AFF.code : '';
-  return { lista: `https://criahub.app.br/lista?origem=${c}`, app: `https://criahub.app.br/?ref=${c}` };
+  return { lista: `https://criahub.app.br/?ref=${c}`, app: `https://criahub.app.br/?ref=${c}` };
 }
 /* ================= Guia da Fundadora: mini curso pras afiliadas ================= */
 function manRule() {
@@ -7372,8 +7372,8 @@ const MANUAL = [
 <p>Todo mundo começa no Grátis. Quem quiser o Pro assina dentro do app, em <b>Ajustes › Seu plano › Conhecer o Pro</b>, por Pix, cartão (até 12x no anual) ou boleto. Assim que o pagamento cai, o Pro libera sozinho.</p>
 <p>Quem está na lista também entra num <b>grupo exclusivo</b> e tem <b>condição especial</b>.</p>` },
   { id: 'link', ic: '🔗', t: 'Seu link', d: 'Onde achar e qual mandar',
-    b: () => { const L = affLinks(), on = today() >= '2026-12-17'; return `<p>O seu link fica em <b>Ajustes › Painel de afiliada › Seu link</b>. É só tocar em <b>Copiar</b>.</p>
-<ul><li><b>Até 17/12:</b> mande o link da lista de espera. Quem entra por ele e assina depois vira sua indicada.</li><li><b>A partir de 17/12:</b> mande o link direto pro app. No painel ele muda sozinho, é só copiar de novo.</li></ul>
+    b: () => { const L = affLinks(), on = true; return `<p>O seu link fica em <b>Ajustes › Painel de afiliada › Seu link</b>. É só tocar em <b>Copiar</b>.</p>
+<p>Mande esse link: ele leva direto pro CriaHub. Quem criar a conta por ele vira sua indicada.</p>
 ${AFF ? `<div class="aff-link"><code>${esc(on ? L.app : L.lista)}</code><button type="button" class="btn sm" data-affcopy="${esc(on ? L.app : L.lista)}">Copiar</button></div>` : ''}
 <div class="man-tip">💡 Coloque o link na bio e no sticker de link dos stories. Quando alguém comentar ou mandar mensagem, responda com ele.</div>`; } },
   { id: 'divulgar', ic: '🎬', t: 'Como divulgar', d: 'A narrativa que funciona',
@@ -7472,7 +7472,7 @@ function openManual(openId, newsHl) {
 function openAff() {
   sheet = { col: 'aff' };
   const A = AFF; if (!A) { $('#layer').innerHTML = ''; sheet = null; return; }
-  const L = affLinks(), launched = today() >= '2026-12-17';
+  const L = affLinks(), launched = true;
   const rule = Number(A.rate_first) !== Number(A.rate_after) ? `${A.rate_first}% de cada mensalidade nos primeiros ${A.first_months} meses de cada indicada, depois ${A.rate_after}% enquanto ela continuar assinando.` : `${A.rate_after}% de cada mensalidade, enquanto a indicada continuar assinando.`;
   const tile = (l, v, d) => `<div class="aff-t"><span>${l}</span><b>${v}</b>${d ? `<small>${d}</small>` : ''}</div>`;
   const people = (A.people || []);
