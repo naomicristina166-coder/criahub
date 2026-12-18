@@ -4368,6 +4368,7 @@ const FORMS = {
     { row: [{ k: 'platform', l: 'Rede', t: 'select', o: MP_PLATS.map(x => [x, x]), d: 'Instagram' }, { k: 'format', l: 'Formato', t: 'select', o: MP_FMTS.map(x => [x, x]), d: 'Reels' }] },
     { row: [{ k: 'date', l: 'Dia de postar', t: 'date' }, { k: 'time', l: 'Horário', t: 'time' }] },
     { k: 'status', l: 'Status', t: 'select', o: () => MP_ST.map(([k, l]) => [k, l]), d: 'ideia' },
+    { k: 'photos', l: 'Fotos (opcional)', t: 'photos', hint: 'Foto da maquiagem, do look, as telas do carrossel… pra lembrar o que vai postar nesse dia. Até 10.' },
     { k: 'caption', l: 'Legenda', t: 'textarea', ph: 'O texto que vai junto do post' },
     { k: 'tags', l: 'Hashtags', t: 'text', ph: '#ugc #creatorbrasileira #rotinadecreator' },
     { k: 'views', l: 'Views (depois de postado)', t: 'number' },
@@ -4466,6 +4467,7 @@ function fieldHtml(f, obj) {
   const id = `f_${f.k}`;
   const w = f.when ? ` data-when="${f.when}"` : '';
   if (f.t === 'ttype') return `<div class="field"><span class="flabel">${f.l}</span>${ttChips(obj.type ? taskType(obj) : (obj.brandId ? 'trabalho' : obj.ttype || 'pessoal'), obj.cat)}</div>`;
+  if (f.t === 'photos') { const a = Array.isArray(v) ? v : []; return `<div class="field"${w}><span class="flabel">${f.l}</span><input type="hidden" name="${f.k}" value="${esc(JSON.stringify(a))}"><div class="ph-box" data-phbox>${phThumbs(a)}</div>${f.hint ? `<span class="hint">${f.hint}</span>` : ''}</div>`; }
   if (f.t === 'check') return `<label class="checkline"${w}><input type="checkbox" id="${id}" name="${f.k}" ${v ? 'checked' : ''}>${f.l}</label>`;
   let inp;
   if (f.t === 'select') { const o = typeof f.o === 'function' ? f.o() : f.o; inp = `<select id="${id}" name="${f.k}">${o.map(([a, b]) => `<option value="${esc(a)}" ${String(v) === String(a) ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>`; }
@@ -4504,6 +4506,7 @@ function closeForm() { const was = sheet && sheet.col; sheet = null; $('#layer')
 function readForm(form, col) {
   const out = {};
   const walk = fs => fs.forEach(f => { if (f.row) return walk(f.row); if (f.t === 'ttype') { out.ttype = form.elements.ttype.value || 'pessoal'; out.cat = (form.elements.cat?.value || '').trim(); return; } const el = form.elements[f.k]; if (!el) return;
+    if (f.t === 'photos') { try { out[f.k] = JSON.parse(el.value || '[]'); } catch (_) { out[f.k] = []; } return; }
     if (f.t === 'check') out[f.k] = el.checked; else if (f.t === 'number') out[f.k] = el.value === '' ? '' : Number(el.value); else out[f.k] = el.value.trim(); });
   walk(FORMS[col].fields); return out;
 }
@@ -5628,10 +5631,10 @@ function dreamImgBox() {
     : `<label class="btn soft" style="cursor:pointer;width:100%;justify-content:center">${ic('plus')}Escolher imagem<input type="file" id="dr_file" accept="image/*" hidden></label>`;
 }
 /* reduz a foto pra caber bem na conta (lado maior até 1600 px, JPEG alta qualidade) */
-function shrinkImg(file) {
+function shrinkImg(file, max = 1600, q = 0.86) {
   return new Promise((res, rej) => {
     const url = URL.createObjectURL(file), im = new Image();
-    im.onload = () => { const k = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.86)); };
+    im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', q)); };
     im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('img')); };
     im.src = url;
   });
@@ -6909,12 +6912,50 @@ document.addEventListener('click', async e => {
 .mx-row.on{border-color:var(--accent-ink)}.mx-row b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mx-row small{color:var(--muted);font-size:12.5px}.mx-ic{font-size:20px}
 .mx-avg{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:14px}.mx-avg span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 `; document.head.appendChild(st); })();
+/* ================= Fotos no post (lembrete visual: maquiagem, look, telas do carrossel) ================= */
+const PH_MAX = 10;
+function phThumbs(a) {
+  return a.map((src, i) => `<span class="ph-it"><button type="button" class="ph-view" data-phview="${i}" title="Ver foto"><img src="${esc(src)}" alt="Foto ${i + 1}"></button><button type="button" class="ph-del" data-phdel="${i}" aria-label="Tirar foto ${i + 1}">×</button></span>`).join('')
+    + (a.length < PH_MAX ? `<label class="ph-add" title="Adicionar foto">${ic('plus')}<span>Foto</span><input type="file" class="ph-file" accept="image/*" multiple hidden></label>` : '');
+}
+function phSet(box, a) { const h = box.parentElement.querySelector('input[type=hidden]'); h.value = JSON.stringify(a); box.innerHTML = phThumbs(a); }
+const phGet = box => { try { return JSON.parse(box.parentElement.querySelector('input[type=hidden]').value || '[]'); } catch (_) { return []; } };
+document.addEventListener('change', async e => {
+  const inp = e.target; if (!inp || !inp.classList || !inp.classList.contains('ph-file')) return;
+  const box = inp.closest('[data-phbox]'); if (!box) return;
+  const files = [...(inp.files || [])]; let a = phGet(box), skip = 0;
+  if (a.length + files.length > PH_MAX) toast(`Cabem até ${PH_MAX} fotos por post`);
+  for (const f of files.slice(0, PH_MAX - a.length)) { try { a.push(await shrinkImg(f, 900, 0.78)); } catch (_) { skip++; } }
+  phSet(box, a); if (skip) toast('Não consegui abrir uma das fotos. Tenta outra.');
+});
+document.addEventListener('click', e => {
+  const v = e.target.closest && e.target.closest('[data-phview],[data-phclose]');
+  if (v) { e.stopImmediatePropagation(); e.preventDefault();
+    if (v.dataset.phclose !== undefined) { document.getElementById('phFull')?.remove(); return; }
+    const src = phGet(v.closest('[data-phbox]'))[+v.dataset.phview]; if (!src) return;
+    document.body.insertAdjacentHTML('beforeend', `<div id="phFull" class="ph-full" data-phclose="" role="dialog" aria-modal="true" aria-label="Foto"><img src="${esc(src)}" alt="Foto do post"><button type="button" class="ph-del" data-phclose="" aria-label="Fechar">×</button></div>`); return; }
+  const b = e.target.closest && e.target.closest('[data-phdel]'); if (!b) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  const box = b.closest('[data-phbox]'); const a = phGet(box); a.splice(+b.dataset.phdel, 1); phSet(box, a);
+}, true);
+document.head.insertAdjacentHTML('beforeend', `<style>
+.ph-box{display:flex;flex-wrap:wrap;gap:8px}
+.ph-it{position:relative;width:76px;height:96px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--bg)}
+.ph-view{all:unset;cursor:zoom-in;display:block;width:100%;height:100%}
+.ph-full{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.88);display:grid;place-items:center;padding:16px}.ph-full img{max-width:100%;max-height:100%;border-radius:12px;object-fit:contain}.ph-full .ph-del{top:16px;right:16px;width:40px;height:40px;font-size:24px}.ph-it img{width:100%;height:100%;object-fit:cover;display:block}
+.ph-del{position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:16px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.ph-add{width:76px;height:96px;border-radius:12px;border:1.5px dashed var(--line);display:grid;place-content:center;justify-items:center;gap:2px;color:var(--muted);font-size:12.5px;font-weight:700;cursor:pointer}
+.ph-add svg{width:20px;height:20px}
+.mp-th{position:relative;width:24px;height:30px;border-radius:6px;overflow:hidden;display:block}.mp-th img{width:100%;height:100%;object-fit:cover;display:block}
+.mp-th i{position:absolute;right:1px;bottom:1px;font-style:normal;font-size:9px;font-weight:800;background:rgba(0,0,0,.65);color:#fff;border-radius:4px;padding:0 3px;line-height:12px}
+</style>`);
 /* ================= Meus posts: planejador das redes da creator (fora das contas do Tech Canvas) ================= */
 const mpSt = k => MP_ST.find(x => x[0] === k) || MP_ST[0];
 const MP_IC = { Instagram: '📸', TikTok: '🎵', YouTube: '▶️', Pinterest: '📌', LinkedIn: '💼', Outra: '•' };
 function mpCard(m) {
   const st = mpSt(m.status), hasCopy = (m.caption || m.tags);
-  return `<div class="mp${m.status === 'postado' ? ' done' : ''}"><button class="mp-open" data-edit="myposts:${m.id}"><span class="mp-ic" aria-hidden="true">${MP_IC[m.platform] || '•'}</span><span style="min-width:0"><b>${esc(m.title)}</b><small>${esc(m.platform || '')}${m.format ? ' · ' + esc(m.format) : ''}${m.time ? ' · ' + esc(m.time) : ''}${m.status === 'postado' && +m.views ? ' · ' + (+m.views).toLocaleString('pt-BR') + ' views' : ''}</small></span></button>
+  const ph = Array.isArray(m.photos) ? m.photos : [];
+  return `<div class="mp${m.status === 'postado' ? ' done' : ''}"><button class="mp-open" data-edit="myposts:${m.id}">${ph.length ? `<span class="mp-th" aria-hidden="true"><img src="${esc(ph[0])}" alt="">${ph.length > 1 ? `<i>${ph.length}</i>` : ''}</span>` : `<span class="mp-ic" aria-hidden="true">${MP_IC[m.platform] || '•'}</span>`}<span style="min-width:0"><b>${esc(m.title)}</b><small>${esc(m.platform || '')}${m.format ? ' · ' + esc(m.format) : ''}${m.time ? ' · ' + esc(m.time) : ''}${m.status === 'postado' && +m.views ? ' · ' + (+m.views).toLocaleString('pt-BR') + ' views' : ''}</small></span></button>
     <span class="mp-r">${hasCopy ? `<button class="iconbtn sm" data-mpcopy="${m.id}" aria-label="Copiar legenda e hashtags" title="Copiar legenda e hashtags">📋</button>` : ''}<button class="pill ${st[2]}" data-mpst="${m.id}" title="Toque pra avançar o status">${st[1]}</button></span></div>`;
 }
 function vMyPosts() {
