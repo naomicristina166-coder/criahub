@@ -1909,7 +1909,26 @@ function streak(h) {
   return n;
 }
 const tasksOn = d => S.data.tasks.filter(t => t.date === d).sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0) || String(a.time || '99').localeCompare(String(b.time || '99')) || String(a.created || '').localeCompare(String(b.created || '')));
-const lateTasks = () => S.data.tasks.filter(t => !t.done && t.date && t.date < today());
+const lateTasks = () => S.data.tasks.filter(t => !t.done && t.date && t.date < today() && !t.rep && !t.repOf);
+/* ===== Tarefa que se repete (ex.: gravar os vídeos todo dia): a tarefa original guarda a regra e o app cria as dos próximos 7 dias sozinho ===== */
+const REP_OPTS = [['', 'Não repete'], ['diario', 'Todo dia'], ['uteis', 'Segunda a sexta'], ['segsab', 'Segunda a sábado'], ['semanal', 'Toda semana, nesse dia']];
+const repHits = (r, d, start) => { const w = parse(d).getDay(); return r === 'diario' || (r === 'uteis' && w >= 1 && w <= 5) || (r === 'segsab' && w >= 1) || (r === 'semanal' && w === parse(start).getDay()); };
+let repBusy = false;
+async function ensureRepeats() {
+  if (repBusy || S.loading || !Array.isArray(S.data.tasks)) return; repBusy = true;
+  try {
+    const t = today(), have = new Set(S.data.tasks.map(x => x.id));
+    for (const tp of S.data.tasks.filter(x => x.rep && !x.repOf && !x.example && x.date)) {
+      const skip = new Set(tp.repSkip || []);
+      for (let i = 0; i < 7; i++) { const d = addDays(t, i); if (d <= tp.date || skip.has(d) || !repHits(tp.rep, d, tp.date)) continue;
+        const id = tp.id + '_' + d.replace(/-/g, ''); if (have.has(id)) continue; have.add(id);
+        await put('tasks', { id, repOf: tp.id, title: tp.title, type: tp.type || 'pessoal', ...(tp.cat ? { cat: tp.cat } : {}), brandId: tp.brandId || '', time: tp.time || '', notes: tp.notes || '', date: d, done: false, created: new Date().toISOString() }); }
+    }
+  } finally { repBusy = false; }
+}
+/* regra mudou (ou a tarefa foi editada): refaz as próximas que ainda não foram feitas */
+async function repReset(tp) { for (const x of S.data.tasks.filter(x => x.repOf === tp.id && !x.done && x.date >= today())) await del('tasks', x.id); await ensureRepeats(); }
+setInterval(ensureRepeats, 5000);
 const dayLabel = s => { const dd = diff(today(), s); const base = parse(s).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'short' }).replace('.', ''); return dd === 0 ? 'Hoje' : dd === -1 ? 'Ontem' : dd === 1 ? 'Amanhã' : base.charAt(0).toUpperCase() + base.slice(1); };
 
 function gcalUrl(t) {
@@ -1961,7 +1980,7 @@ function tkRow(t, showDate) {
   return `<div class="tk tk-${taskType(t)} ${t.done ? 'done' : ''}"${taskType(t) === 'outro' && t.cat ? ` style="--tc:${catColor(t.cat)}"` : ''}>
     <button class="tk-check ${t.done ? 'on' : ''}" data-tdone="${t.id}" aria-label="${t.done ? 'Desmarcar' : 'Concluir'} ${esc(t.title)}">${ic('check')}</button>
     <button class="open" data-edit="tasks:${t.id}"><span class="t">${esc(t.title)}</span>
-      <span class="m"><span class="tt-tag">${ttIc(taskType(t))}${esc(ttLabel(t))}</span>${t.time ? `<span class="time">${esc(t.time)}</span>` : ''}${showDate || late ? `<span style="${late ? 'color:var(--bad);font-weight:700' : ''}">${late ? 'era ' : ''}${esc(dayLabel(t.date).toLowerCase())}</span>` : ''}${t.brandId ? `<span>${esc(brandName(t.brandId))}</span>` : ''}${Array.isArray(t.delIds) && t.delIds.length > 1 ? `<span>${t.delIds.length} entregas</span>` : ''}${t.moved ? `<span>adiada ${t.moved}x</span>` : ''}</span></button>
+      <span class="m"><span class="tt-tag">${ttIc(taskType(t))}${esc(ttLabel(t))}</span>${t.time ? `<span class="time">${esc(t.time)}</span>` : ''}${showDate || late ? `<span style="${late ? 'color:var(--bad);font-weight:700' : ''}">${late ? 'era ' : ''}${esc(dayLabel(t.date).toLowerCase())}</span>` : ''}${t.brandId ? `<span>${esc(brandName(t.brandId))}</span>` : ''}${Array.isArray(t.delIds) && t.delIds.length > 1 ? `<span>${t.delIds.length} entregas</span>` : ''}${t.moved ? `<span>adiada ${t.moved}x</span>` : ''}${t.rep || t.repOf ? '<span title="Tarefa que se repete">🔁</span>' : ''}</span></button>
     ${!t.done ? `<a class="gcal" href="${esc(gcalUrl(t))}" target="_blank" rel="noopener" title="Criar lembrete no Google Agenda">${ic('bell').replace('class="i"', 'class="i" style="width:13px;height:13px;vertical-align:-2px"')} Agenda</a>` : '<span></span>'}
   </div>`;
 }
@@ -4401,6 +4420,7 @@ const FORMS = {
     { k: 'title', l: 'Tarefa', t: 'text', req: 1, ph: 'Ex.: Consulta no dentista, gravar os 2 vídeos da Notely…' },
     { k: 'ttype', l: 'Tipo', t: 'ttype' },
     { row: [{ k: 'date', l: 'Dia', t: 'date', d: () => S.f.day || today() }, { k: 'time', l: 'Horário (opcional)', t: 'time' }] },
+    { k: 'rep', l: 'Repetir', t: 'select', o: REP_OPTS, d: '', hint: 'Aparece sozinha na sua Rotina nos dias escolhidos. Você só dá o check.' },
     { k: 'brandId', l: 'Marca (opcional)', t: 'select', o: brandOpts, when: 'trabalho' },
     { k: 'notes', l: 'Notas', t: 'textarea', ph: 'Ex.: levar exames, endereço da clínica, link…' },
   ] },
@@ -4477,8 +4497,9 @@ function fieldHtml(f, obj) {
 }
 function openForm(col, id, preset = {}) {
   if (col === 'brands' && !id && brandCapHit()) { openPro('marcas'); return; }
-  const F = FORMS[col], obj = id ? S.data[col].find(x => x.id === id) : { ...preset };
+  const F = FORMS[col]; let obj = id ? S.data[col].find(x => x.id === id) : { ...preset };
   if (!obj) return;
+  if (col === 'tasks' && obj.repOf) obj = { ...obj, rep: (S.data.tasks.find(x => x.id === obj.repOf) || {}).rep || '' };
   sheet = { col, id };
   const flds = F.fields.filter(f => !(f.newOnly && id)).map(f => f.row ? `<div class="grid2">${f.row.map(x => fieldHtml(x, obj)).join('')}</div>` : fieldHtml(f, obj)).join('');
   $('#layer').innerHTML = `<div class="scrim" data-scrim><form class="sheet" data-form="entity" role="dialog" aria-modal="true" aria-label="${id ? 'Editar' : 'Nova'} ${F.title}">
@@ -4548,6 +4569,9 @@ async function submitEntity(form) {
   }
   if (col === 'tasks') { obj.type = obj.ttype || 'pessoal'; delete obj.ttype; if (obj.type !== 'trabalho') obj.brandId = ''; if (obj.type === 'outro' && obj.cat) { if (!taskCats().includes(obj.cat)) await saveProfile({ taskCats: [...taskCats(), obj.cat].slice(-12) }); } else delete obj.cat; }
   if (col === 'tasks' && prev && prev.date !== obj.date && !obj.done && obj.date > prev.date) obj.moved = (prev.moved || 0) + 1;
+  if (col === 'tasks' && obj.repOf) { const tp = S.data.tasks.find(x => x.id === obj.repOf), r = obj.rep || ''; delete obj.rep; closeForm(); await put(col, obj);
+    if (tp && r !== (tp.rep || '')) { const nt = { ...tp, rep: r }; await put('tasks', nt); await repReset(nt); toast(r ? 'Repetição atualizada 🔁' : 'Parou de repetir'); } else toast('Salvo'); return; }
+  if (col === 'tasks' && (obj.rep || (prev && prev.rep))) { closeForm(); await put(col, obj); await repReset(obj); toast(obj.rep ? 'Pronto! Ela vai aparecer sozinha nos dias certos 🔁' : 'Parou de repetir'); return; }
   closeForm(); await put(col, obj); toast('Salvo');
 }
 
@@ -4936,6 +4960,9 @@ Regras: português do Brasil; no máximo ${PKM.tone === 'direta' ? 70 : 130} pal
   if (d.act === 'delete') {
     if (!t.classList.contains('armed')) { t.classList.add('armed'); t.textContent = 'Toque de novo para excluir'; clearTimeout(armed); armed = setTimeout(() => { t.classList.remove('armed'); t.textContent = 'Excluir'; }, 3500); return; }
     const { col, id } = sheet; closeForm();
+    if (col === 'tasks') { const x = S.data.tasks.find(v => v.id === id);
+      if (x && x.repOf) { const tp = S.data.tasks.find(v => v.id === x.repOf); if (tp) await put('tasks', { ...tp, repSkip: [...(tp.repSkip || []).filter(d => d >= today()), x.date] }); }
+      if (x && x.rep) for (const y of S.data.tasks.filter(v => v.repOf === id && !v.done && v.date >= today())) await del('tasks', y.id); }
     await del(col, id);
     if (col === 'brands') toast('Marca excluída. Entregas e pagamentos dela continuam salvos.'); else toast('Excluído');
   }
