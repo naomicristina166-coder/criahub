@@ -2575,15 +2575,15 @@ function obRender() {
     <div class="ob-q">Como você trabalha hoje? <small>pode marcar mais de um</small></div><div class="ob-opts">${OB_KINDS.map(([k, l, d]) => opt('data-obkind', k, l, d, o.kinds.includes(k))).join('')}</div>`;
   else if (o.i === 1) body = `<h2>Você tem outro trabalho?</h2><p>Assim eu deixo gravar e editar pros seus dias livres.</p>
     <div class="ob-opts two">${opt('data-obwork', 'nao', 'Não tenho', '', o.work === 'nao')}${opt('data-obwork', 'sim', 'Tenho sim', 'CLT, clínica, faculdade…', o.work === 'sim')}</div>
-    ${o.work === 'sim' ? `<div class="ob-q">Em quais dias você trabalha nele?</div><div class="ob-days">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button type="button" class="chip" data-obday="${d}" aria-pressed="${o.days.includes(d)}">${WD[d]}</button>`).join('')}</div>
+    ${o.work === 'sim' ? `<div class="ob-q">Como é a sua escala?</div><div class="ob-days"><button type="button" class="chip" data-obalt="0" aria-pressed="${!o.alt}">Dias fixos da semana</button><button type="button" class="chip" data-obalt="1" aria-pressed="${!!o.alt}">Dia sim, dia não</button></div>${o.alt ? `<label class="ob-f">Um dia em que você trabalha<input type="date" id="ob_wstart" value="${esc(o.wstart || '')}"></label><label class="ob-f" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="ob_sunoff" ${o.sunoff ? 'checked' : ''}>Domingo é sempre folga (o lugar fecha)</label>` : `<div class="ob-q">Em quais dias você trabalha nele?</div><div class="ob-days">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button type="button" class="chip" data-obday="${d}" aria-pressed="${o.days.includes(d)}">${WD[d]}</button>`).join('')}</div>`}
       <label class="ob-f">Nome desse trabalho<input type="text" id="ob_label" value="${esc(o.label)}" placeholder="Ex.: Clínica"></label>` : ''}`;
   else body = `<h2>O que você quer organizar primeiro?</h2><p>Eu monto os primeiros passos a partir daqui.</p><div class="ob-opts">${OB_FOCUS.map(([k, l, d]) => opt('data-obfocus', k, l, d, o.focus === k)).join('')}</div>
     <div class="ob-q">Seu nicho <small>opcional, pra te mostrar o que está em alta</small></div><div class="ob-days">${NICHES.map(([k, l]) => `<button type="button" class="chip" data-obniche="${k}" aria-pressed="${(o.niches || []).includes(k)}">${l}</button>`).join('')}</div>`;
-  const can = o.i === 0 ? o.kinds.length : o.i === 1 ? o.work && (o.work === 'nao' || o.days.length) : o.focus;
+  const can = o.i === 0 ? o.kinds.length : o.i === 1 ? o.work && (o.work === 'nao' || (o.alt ? o.wstart : o.days.length)) : o.focus;
   el.innerHTML = `<div class="ob-box"><div class="ob-top"><span class="logo-w">cr<span class="ii">ı<b></b></span>a<em>hub</em></span><div class="ob-dots" aria-label="Passo ${o.i + 1} de 3">${dots}</div></div>${body}
     <div class="ob-acts">${o.i ? '<button type="button" class="ob-link" data-ob="back">Voltar</button>' : '<button type="button" class="ob-link" data-ob="skip">Pular</button>'}<button type="button" class="ob-go" data-ob="${o.i === 2 ? 'finish' : 'next'}" ${can ? '' : 'disabled'}>${o.i === 2 ? 'Começar' : 'Continuar'}</button></div></div>`;
 }
-function obRead() { const n = $('#ob_name'), l = $('#ob_label'), g = $('#ob_ig'); if (g) OB.ig = igClean(g.value); if (n) OB.name = n.value.trim(); if (l) OB.label = l.value.trim(); }
+function obRead() { const n = $('#ob_name'), l = $('#ob_label'), g = $('#ob_ig'); if (g) OB.ig = igClean(g.value); if (n) OB.name = n.value.trim(); if (l) OB.label = l.value.trim(); const w = $('#ob_wstart'), so = $('#ob_sunoff'); if (w) OB.wstart = w.value; if (so) OB.sunoff = so.checked; }
 async function obFinish(skip) {
   const o = OB; OB = null; document.getElementById('ob')?.remove();
   if (skip) { await saveProfile({ onboarded: o.keep ? 'antes' : today(), ...(o.name ? { name: o.name } : {}), ...(o.ig ? { ig: o.ig } : {}), ...(o.gen ? { gen: o.gen } : {}) }); return; }
@@ -2591,7 +2591,8 @@ async function obFinish(skip) {
   if (o.name) patch.name = o.name;
   if (o.ig) patch.ig = o.ig;
   if (o.gen) patch.gen = o.gen;
-  if (o.work === 'sim' && o.days.length) Object.assign(patch, { workMode: 'semana', workDays: o.days, workLabel: o.label || 'outro trabalho' });
+  if (o.work === 'sim' && o.alt && o.wstart) Object.assign(patch, { workMode: 'alternado', workStart: o.wstart, workSunOff: !!o.sunoff, workLabel: o.label || 'outro trabalho' });
+  else if (o.work === 'sim' && o.days.length) Object.assign(patch, { workMode: 'semana', workDays: o.days, workLabel: o.label || 'outro trabalho' });
   await saveProfile(patch);
   S.tab = 'inicio'; render(); window.scrollTo(0, 0);
   toast(o.keep ? `Pronto${o.name ? ', ' + o.name : ''}! O CriaHub está do seu jeito. Telas com dados seus continuam aparecendo.` : `Pronto${o.name ? ', ' + o.name : ''}! Seus primeiros passos estão na Início.`);
@@ -4799,14 +4800,15 @@ Regras: português do Brasil; no máximo ${PKM.tone === 'direta' ? 70 : 130} pal
   if (d.act === 'tradapt') { if (!(S.trends || []).length) { toast('A lista da semana ainda não saiu'); return; } await gated('studio', () => ask('trOut', trendPrompt())); return; }
   if (d.help) { openHelp(d.help); return; }
   if (d.tool) { const cur = allTools(), on = !cur[d.tool]; await saveProfile({ tools: { ...cur, [d.tool]: on } }); t.setAttribute('aria-pressed', toolOn(...d.tool.split('.'))); if (!on && toolOn(...d.tool.split('.'))) toast('Essa tela tem dados seus, então continua aparecendo.'); return; }
-  if (d.act === 'obredo') { closeForm(); OB = { keep: !isEmpty(), i: 0, name: S.profile.name || '', kinds: arr(S.profile.obKinds), work: S.profile.workMode ? 'sim' : '', days: S.profile.workDays || [], label: S.profile.workLabel || '', focus: S.profile.obFocus || '' }; obRender(); return; }
+  if (d.act === 'obredo') { closeForm(); OB = { keep: !isEmpty(), i: 0, name: S.profile.name || '', kinds: arr(S.profile.obKinds), work: S.profile.workMode ? 'sim' : '', days: S.profile.workDays || [], alt: S.profile.workMode === 'alternado', wstart: S.profile.workStart || '', sunoff: !!S.profile.workSunOff, label: S.profile.workLabel || '', focus: S.profile.obFocus || '' }; obRender(); return; }
   if (d.act === 'persono') { await saveProfile({ persoSeen: today() }); toast('Tudo bem! Quando quiser: Ajustes › Ferramentas que eu uso.'); return; }
-  if (d.act === 'persogo') { await saveProfile({ persoSeen: today() }); OB = { i: 0, name: S.profile.name || '', kinds: arr(S.profile.obKinds), work: S.profile.workMode ? 'sim' : '', days: S.profile.workDays || [], label: S.profile.workLabel || '', focus: S.profile.obFocus || '', keep: true }; obRender(); return; }
+  if (d.act === 'persogo') { await saveProfile({ persoSeen: today() }); OB = { i: 0, name: S.profile.name || '', kinds: arr(S.profile.obKinds), work: S.profile.workMode ? 'sim' : '', days: S.profile.workDays || [], alt: S.profile.workMode === 'alternado', wstart: S.profile.workStart || '', sunoff: !!S.profile.workSunOff, label: S.profile.workLabel || '', focus: S.profile.obFocus || '', keep: true }; obRender(); return; }
   if (d.act === 'stepshide') { await saveProfile({ stepsHidden: true }); toast('Escondido. Dá pra ver tudo em Ajustes.'); return; }
   if (d.ob) { obRead(); if (d.ob === 'next') { OB.i++; obRender(); } else if (d.ob === 'back') { OB.i--; obRender(); } else if (d.ob === 'skip') await obFinish(true); else if (d.ob === 'finish') await obFinish(false); return; }
   if (d.obkind) { obRead(); const k = d.obkind, a = OB.kinds; OB.kinds = a.includes(k) ? a.filter(x => x !== k) : [...a, k]; obRender(); return; }
   if (d.obgen) { obRead(); OB.gen = d.obgen; obRender(); return; }
   if (d.obwork) { obRead(); OB.work = d.obwork; obRender(); return; }
+  if (d.obalt) { obRead(); OB.alt = d.obalt === '1'; obRender(); return; }
   if (d.obday) { obRead(); const n = +d.obday; OB.days = OB.days.includes(n) ? OB.days.filter(x => x !== n) : [...OB.days, n]; obRender(); return; }
   if (d.obfocus) { obRead(); OB.focus = d.obfocus; obRender(); return; }
   if (d.obniche) { const a = OB.niches || [], k = d.obniche; OB.niches = a.includes(k) ? a.filter(x => x !== k) : [...a, k]; obRender(); return; }
