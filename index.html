@@ -4951,7 +4951,7 @@ document.addEventListener('input', e => {
   if (e.target.id === 'rn_res') { TS.res = e.target.value.trim(); tsRefresh(); return; }
   const map = { tpl: 'tpl', o_draft: 'draft', ct_adj: 'adj', ct_in: 'cIn', m_in: 'mIn', b_in: 'bIn', r_txt: 'rTxt', r_dur: 'rDur', r_ask: 'rAsk', r_brand: 'rBrand', sc_in: 'scIn', x_title: 'xTitle', x_hook: 'xHook', x_url: 'xUrl', x_cap: 'xCap' };
   if (map[e.target.id]) { S.ct[map[e.target.id]] = e.target.value; if (e.target.id === 'tpl') { const sb = $('[data-act=savetpl]'); if (sb) { sb.disabled = false; sb.style.opacity = ''; sb.textContent = 'Salvar modelo'; } } return; } if (e.target.id === 's_color') { document.documentElement.style.setProperty('--accent', e.target.value); document.querySelectorAll('.sw').forEach(s => s.setAttribute('aria-pressed', 'false')); const nm = $('#sw_name'); if (nm) nm.textContent = colorName(e.target.value); } });
-document.addEventListener('change', async e => {
+document.addEventListener('change', async e => { if (e.target.id === 'ob_wstart' && OB) { obRead(); obRender(); return; }
   if (e.target.id === 'imp_file' && e.target.files[0]) { try { const j = JSON.parse(await e.target.files[0].text()); if (j.app !== 'criahub' || !j.data) throw 0; closeForm(); toast('Importando…');
       if (window.criahubImport) { await window.criahubImport(j); return; }
       for (const c of COLS) for (const o of (Array.isArray(j.data[c]) ? j.data[c] : [])) if (o && o.id) await put(c, o);
