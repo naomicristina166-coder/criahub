@@ -4365,6 +4365,7 @@ const FORMS = {
   ] },
   myposts: { title: 'post', fields: [
     { k: 'title', l: 'Sobre o que é o post', t: 'text', req: 1, ph: 'Ex.: 3 erros de quem está começando no UGC' },
+    { k: 'prof', l: 'Perfil', t: 'select', o: () => [['', mpProfs().length ? 'Sem perfil' : 'Meu perfil (crie outros no Estúdio)'], ...mpProfs().map(x => [x.id, x.name])], d: () => S.f.mpp || '' },
     { row: [{ k: 'platform', l: 'Rede', t: 'select', o: MP_PLATS.map(x => [x, x]), d: 'Instagram' }, { k: 'format', l: 'Formato', t: 'select', o: MP_FMTS.map(x => [x, x]), d: 'Reels' }] },
     { row: [{ k: 'date', l: 'Dia de postar', t: 'date' }, { k: 'time', l: 'Horário', t: 'time' }] },
     { k: 'status', l: 'Status', t: 'select', o: () => MP_ST.map(([k, l]) => [k, l]), d: 'ideia' },
@@ -6953,21 +6954,28 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 /* ================= Meus posts: planejador das redes da creator (fora das contas do Tech Canvas) ================= */
 const mpSt = k => MP_ST.find(x => x[0] === k) || MP_ST[0];
 const MP_IC = { Instagram: '📸', TikTok: '🎵', YouTube: '▶️', Pinterest: '📌', LinkedIn: '💼', Outra: '•' };
+const mpProfs = () => Array.isArray(S.profile.myProfs) ? S.profile.myProfs : [];
+const mpProfName = id => (mpProfs().find(x => x.id === id) || {}).name || '';
 function mpCard(m) {
   const st = mpSt(m.status), hasCopy = (m.caption || m.tags);
   const ph = Array.isArray(m.photos) ? m.photos : [];
-  return `<div class="mp${m.status === 'postado' ? ' done' : ''}"><button class="mp-open" data-edit="myposts:${m.id}">${ph.length ? `<span class="mp-th" aria-hidden="true"><img src="${esc(ph[0])}" alt="">${ph.length > 1 ? `<i>${ph.length}</i>` : ''}</span>` : `<span class="mp-ic" aria-hidden="true">${MP_IC[m.platform] || '•'}</span>`}<span style="min-width:0"><b>${esc(m.title)}</b><small>${esc(m.platform || '')}${m.format ? ' · ' + esc(m.format) : ''}${m.time ? ' · ' + esc(m.time) : ''}${m.status === 'postado' && +m.views ? ' · ' + (+m.views).toLocaleString('pt-BR') + ' views' : ''}</small></span></button>
+  return `<div class="mp${m.status === 'postado' ? ' done' : ''}"><button class="mp-open" data-edit="myposts:${m.id}">${ph.length ? `<span class="mp-th" aria-hidden="true"><img src="${esc(ph[0])}" alt="">${ph.length > 1 ? `<i>${ph.length}</i>` : ''}</span>` : `<span class="mp-ic" aria-hidden="true">${MP_IC[m.platform] || '•'}</span>`}<span style="min-width:0"><b>${esc(m.title)}</b><small>${!S.f.mpp && mpProfName(m.prof) ? '<span class="ex">' + esc(mpProfName(m.prof)) + '</span> ' : ''}${esc(m.platform || '')}${m.format ? ' · ' + esc(m.format) : ''}${m.time ? ' · ' + esc(m.time) : ''}${m.status === 'postado' && +m.views ? ' · ' + (+m.views).toLocaleString('pt-BR') + ' views' : ''}</small></span></button>
     <span class="mp-r">${hasCopy ? `<button class="iconbtn sm" data-mpcopy="${m.id}" aria-label="Copiar legenda e hashtags" title="Copiar legenda e hashtags">📋</button>` : ''}<button class="pill ${st[2]}" data-mpst="${m.id}" title="Toque pra avançar o status">${st[1]}</button></span></div>`;
 }
 function vMyPosts() {
   const wk = S.f.mpw || 0, t = today(), ws = addDays(weekStart(t), wk * 7), days = Array.from({ length: 7 }, (_, i) => addDays(ws, i));
-  const L = S.data.myposts, inWk = L.filter(m => m.date && m.date >= ws && m.date <= days[6]);
-  const goal = +S.profile.postGoal || 0, done = inWk.filter(m => m.status === 'postado').length, nodate = L.filter(m => !m.date && m.status !== 'postado');
+  const PF = mpProfs(); if (S.f.mpp && !PF.some(x => x.id === S.f.mpp)) S.f.mpp = '';
+  const pf = S.f.mpp || '', L = pf ? S.data.myposts.filter(m => m.prof === pf) : S.data.myposts, inWk = L.filter(m => m.date && m.date >= ws && m.date <= days[6]);
+  const goal = pf ? +((S.profile.postGoals || {})[pf]) || 0 : +S.profile.postGoal || 0, done = inWk.filter(m => m.status === 'postado').length, nodate = L.filter(m => !m.date && m.status !== 'postado');
   const late = L.filter(m => m.date && m.date < t && m.status !== 'postado');
   const dl = d => { const x = parse(d), w = x.toLocaleDateString('pt-BR', { weekday: 'long' }); return `${w.charAt(0).toUpperCase() + w.slice(1, w.indexOf('-') > 0 ? w.indexOf('-') : undefined)} ${pad(x.getDate())}/${pad(x.getMonth() + 1)}`; };
   return `<div class="head"><div><h1>Estúdio</h1><div class="sub">O que você vai postar no seu perfil, dia a dia: Instagram, TikTok, YouTube ou onde você estiver.</div></div><button class="btn" data-mpnew="">${ic('plus')}Novo post</button></div>${studioSeg()}
+  <section class="card section" style="gap:8px"><b>Perfis que você organiza</b><span class="sub">Ex.: seu perfil pessoal e o da sua empresa. Cada um com seus posts e sua meta.</span>
+    <div class="chips"><button class="chip" data-mpp="" aria-pressed="${!pf}">Todos</button>${PF.map(x => `<button class="chip" data-mpp="${x.id}" aria-pressed="${pf === x.id}">${esc(x.name)}</button>`).join('')}</div>
+    <div class="quick"><input type="text" id="mp_newprof" maxlength="30" placeholder="Novo perfil (ex.: Pessoal, @minhaempresa)" aria-label="Nome do novo perfil"><button class="btn sm soft" data-mpprof="add">Adicionar</button></div>
+    ${pf ? `<button class="link" data-mpprof="del" style="align-self:flex-start">Remover o perfil ${esc(mpProfName(pf))} (os posts continuam salvos)</button>` : ''}</section>
   <div class="calnav"><button class="iconbtn" data-mpw="-1" aria-label="Semana anterior">‹</button><h2 style="font-size:17px">${wk === 0 ? 'Esta semana' : wk === 1 ? 'Próxima semana' : `Semana ${fmtD(ws)}`}</h2><button class="iconbtn" data-mpw="1" aria-label="Próxima semana">›</button></div>${wk ? '<button class="link" data-mpw="0" style="align-self:center">Voltar pra esta semana</button>' : ''}
-  <section class="card section" style="gap:8px">${goal ? `<div class="progress-top"><span style="color:var(--fg);font-weight:700">Posts da semana</span><span class="num">${done} de ${goal}</span></div><div class="bar ${done >= goal ? 'ok' : ''}"><span style="width:${Math.min(100, Math.round(done / goal * 100))}%"></span></div>` : '<b>Quantos posts por semana você quer fazer?</b>'}
+  <section class="card section" style="gap:8px">${goal ? `<div class="progress-top"><span style="color:var(--fg);font-weight:700">Posts da semana</span><span class="num">${done} de ${goal}</span></div><div class="bar ${done >= goal ? 'ok' : ''}"><span style="width:${Math.min(100, Math.round(done / goal * 100))}%"></span></div>` : `<b>Quantos posts por semana você quer fazer${pf ? ' no ' + esc(mpProfName(pf)) : ''}?</b>`}
     <div class="chips">${[1, 2, 3, 4, 5, 6, 7, ...(goal > 7 ? [goal] : [])].map(n => `<button class="chip" data-mpgoal="${n}" aria-pressed="${goal === n}">${n}</button>`).join('')}</div>
     ${late.length ? `<div class="sub" style="color:var(--warn)">${late.length} post${late.length > 1 ? 's' : ''} de dias que já passaram ainda não ${late.length > 1 ? 'foram postados' : 'foi postado'}.</div>` : ''}</section>
   <div class="mp-days">${days.map(d => { const its = sortBy(inWk.filter(m => m.date === d), 'time');
@@ -6976,11 +6984,14 @@ function vMyPosts() {
   <div class="sub">Ideias salvas viram post com um toque: Estúdio › Ideias › <b>Planejar post</b>.</div>`;
 }
 document.addEventListener('click', async e => {
-  const t = e.target.closest && e.target.closest('[data-mpnew],[data-mpw],[data-mpgoal],[data-mpst],[data-mpcopy],[data-mpidea]'); if (!t) return;
+  const t = e.target.closest && e.target.closest('[data-mpnew],[data-mpw],[data-mpp],[data-mpprof],[data-mpgoal],[data-mpst],[data-mpcopy],[data-mpidea]'); if (!t) return;
   e.stopImmediatePropagation(); e.preventDefault(); const d = t.dataset;
   if (d.mpnew !== undefined) { openForm('myposts', null, d.mpnew ? { date: d.mpnew } : {}); return; }
   if (d.mpw !== undefined) { S.f.mpw = d.mpw === '0' ? 0 : (S.f.mpw || 0) + +d.mpw; render(); return; }
-  if (d.mpgoal) { await saveProfile({ postGoal: +d.mpgoal }); return; }
+  if (d.mpp !== undefined) { S.f.mpp = d.mpp; render(); return; }
+  if (d.mpprof === 'add') { const el = document.getElementById('mp_newprof'), nm = (el ? el.value : '').trim().slice(0, 30); if (!nm) { toast('Escreva o nome do perfil'); return; } if (mpProfs().some(x => x.name.toLowerCase() === nm.toLowerCase())) { toast('Esse perfil já existe'); return; } const id = newId(); await saveProfile({ myProfs: [...mpProfs(), { id, name: nm }] }); S.f.mpp = id; render(); toast('Perfil criado ✨'); return; }
+  if (d.mpprof === 'del') { const id = S.f.mpp; if (!id) return; await saveProfile({ myProfs: mpProfs().filter(x => x.id !== id) }); S.f.mpp = ''; render(); toast('Perfil removido. Os posts dele estão em Todos.'); return; }
+  if (d.mpgoal) { if (S.f.mpp) await saveProfile({ postGoals: { ...(S.profile.postGoals || {}), [S.f.mpp]: +d.mpgoal } }); else await saveProfile({ postGoal: +d.mpgoal }); return; }
   if (d.mpst) { const m = S.data.myposts.find(x => x.id === d.mpst); if (!m) return; const i = MP_ST.findIndex(x => x[0] === (m.status || 'ideia')), nx = MP_ST[(i + 1) % MP_ST.length][0];
     await put('myposts', { ...m, status: nx, ...(nx === 'postado' && !m.date ? { date: today() } : {}) }); if (nx === 'postado') toast('Postado ✓ Depois anota as views pra acompanhar'); return; }
   if (d.mpcopy) { const m = S.data.myposts.find(x => x.id === d.mpcopy); if (!m) return; const txt = [m.caption, m.tags].filter(Boolean).join('\n\n'); try { await navigator.clipboard.writeText(txt); toast('Legenda e hashtags copiadas'); } catch (_) { toast('Não consegui copiar'); } return; }
