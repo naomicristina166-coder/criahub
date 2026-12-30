@@ -5766,9 +5766,9 @@ async function payCheck() {
   await planLoad();
   if (isPro()) { closeForm(); toast('Bem-vinda ao Pro! ✨'); } else toast('Ainda não chegou. Pode levar alguns minutos no Pix e no boleto.');
 }
-const FREE_BRANDS = 10;
+const FREE_BRANDS = 3;
 const PRO_TOOLS = { 'financeiro.plano': 'Plano do seu dinheiro', 'rotina.sonhos': 'Vision Board', 'estudio.alta': 'Em alta', 'estudio.briefing': 'Briefing com IA', 'estudio.revisor': 'Revisor com IA', 'estudio.metricas': 'Análise de métricas com IA', 'estudio.ganchos': 'Ganchos que mais deram views', 'marcas.contas': 'Contas de marca e métricas (Tech Canvas)', 'marcas.kit': 'Mídia kit', 'financeiro.dolar': 'Dólar e euro', 'financeiro.notas': 'Notas fiscais e MEI' };
-const PRO_LIST = ['Marcas ilimitadas (no Grátis são até 10)', 'IA: análise das métricas dos seus vídeos, briefing vira plano, revisor, ideias pro seu nicho, organizar a semana, tradução de contrato e de mensagem', 'Vision Board com os seus sonhos e metas', 'Em alta: trends da semana pro seu nicho', 'Contas de marca e métricas por plataforma (Tech Canvas)', 'Dólar e euro, mídia kit, notas fiscais e MEI', 'Ganchos que mais deram views pra você', 'Tudo que chegar de novo no CriaHub'];
+const PRO_LIST = ['Marcas ilimitadas (no Grátis são até 3)', 'IA: análise das métricas dos seus vídeos, briefing vira plano, revisor, ideias pro seu nicho, organizar a semana, tradução de contrato e de mensagem', 'Vision Board com os seus sonhos e metas', 'Em alta: trends da semana pro seu nicho', 'Contas de marca e métricas por plataforma (Tech Canvas)', 'Dólar e euro, mídia kit, notas fiscais e MEI', 'Ganchos que mais deram views pra você', 'Tudo que chegar de novo no CriaHub'];
 var PLAN = null, PLAN_READY = false;
 function isPro() { if (ADMIN) return true; if (!PLAN || PLAN.plan !== 'pro') return false; return !PLAN.until || String(PLAN.until).slice(0, 10) >= today(); }
 window.criahubIsPro = () => !PLAN_READY || S.mode !== 'remote' || isPro();
