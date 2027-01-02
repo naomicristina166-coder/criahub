@@ -14,10 +14,10 @@
 
   // corpo do celular: camadas empilhadas
   var fones=$('[data-fone]').map(function(el){
-    var img=el.querySelector('img');
+    var img=el.querySelector('video');
     for(var i=0;i<8;i++){var b=document.createElement('b');b.style.transform='translateZ('+(i*1.6-12)+'px)';if(i===7)b.className='frente';el.insertBefore(b,img)}
     img.style.transform='translateZ(.6px)';
-    var f={el:el,giro:0,alvo:0,pag:+el.closest('.pagina').dataset.pagina,x:+el.dataset.x||0,r:+el.dataset.r||0,z:+el.dataset.z||0},x0=null,g0=0,cena=el.closest('.cena');
+    var f={el:el,tela:img,giro:0,alvo:0,pag:+el.closest('.pagina').dataset.pagina,x:+el.dataset.x||0,r:+el.dataset.r||0,z:+el.dataset.z||0},x0=null,g0=0,cena=el.closest('.cena');
     cena.addEventListener('pointerdown',function(e){x0=e.clientX;g0=f.alvo;cena.setPointerCapture(e.pointerId)});
     cena.addEventListener('pointermove',function(e){if(x0!==null){f.alvo=g0+(e.clientX-x0)*.9;pedir()}});
     var fim=function(){if(x0!==null){x0=null;f.alvo=Math.round(f.alvo/360)*360;pedir()}};
@@ -28,18 +28,30 @@
   // tipos de site: o celular gira e troca a tela
   var fs=fones.filter(function(f){return f.el.id==='fone-site'})[0],botoes=$('.tipos button'),texto=$('.tipo-texto')[0],troca;
   botoes.forEach(function(b){
-    new Image().src=b.dataset.img;
+    new Image().src=b.dataset.tela+'.webp';
     b.addEventListener('click',function(){
       if(b.getAttribute('aria-pressed')==='true')return;
       botoes.forEach(function(o){o.setAttribute('aria-pressed',o===b)});
       texto.textContent=b.dataset.txt;
-      var img=fs.el.querySelector('img');
-      var por=function(){img.src=b.dataset.img;img.alt=b.dataset.alt};
+      var por=function(){fs.tela.poster=b.dataset.tela+'.webp';fs.tela.src=b.dataset.tela+'.mp4';fs.tela.setAttribute('aria-label',b.dataset.alt);telas()};
       clearTimeout(troca);
       if(calmo)por();else{fs.alvo+=360;troca=setTimeout(por,230)}
       pedir();
     });
   });
+
+  // só passa o site que está à vista: poupa bateria e internet
+  function telas(){
+    if(calmo)return;
+    fones.forEach(function(f){
+      var v=f.tela;
+      if(!document.hidden&&f.el.style.visibility!=='hidden'){if(v.paused){var r=v.play();if(r)r.catch(function(){})}}
+      else if(!v.paused)v.pause();
+    });
+  }
+  document.addEventListener('visibilitychange',telas);
+  // no modo economia, o celular só deixa tocar depois do primeiro toque
+  addEventListener('pointerup',telas);
 
   var p=0,mx=0,my=0,ax=0,ay=0,entrada=calmo?1:0,rodando=false,antes=0;
   function desenhar(t){
@@ -72,6 +84,7 @@
         c.style.transform='translateZ('+((i%2?95:75)*sobe)+'px) translateX('+((i%2?-1:1)*40*(1-sobe)+ax*(i%2?10:-10))+'px)';
         c.style.opacity=sobe});
     });
+    telas();
     var atual=Math.round(p);
     abas.forEach(function(a){if(+a.dataset.ir===atual)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
     if(vivo)requestAnimationFrame(desenhar);else rodando=false;

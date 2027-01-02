@@ -32,7 +32,7 @@ h1{transform-style:preserve-3d;position:relative;line-height:.92;font-size:min(c
 
 .leque{flex:1}
 .leque .fone{--fh:min(calc(var(--h)*.36),15rem);grid-area:1/1}
-.leque .fone b{border-radius:.85rem}.leque .fone img{border-radius:.65rem;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px)}
+.leque .fone b{border-radius:.85rem}.leque .fone video{border-radius:.65rem;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px)}
 
 /* páginas */
 .p-sites{background:#fbe6ed}
@@ -57,7 +57,7 @@ h1{transform-style:preserve-3d;position:relative;line-height:.92;font-size:min(c
 .p-cria .fone{--fh:min(calc(var(--h)*.47),20rem)}
 .fone b{position:absolute;inset:0;border-radius:1.15rem;background:#7d2a4c}
 .fone b:first-child,.fone b.frente{background:#1f0311}
-.fone img{position:absolute;inset:5px;width:calc(100% - 10px);height:calc(100% - 10px);object-fit:cover;object-position:top;border-radius:.9rem;backface-visibility:hidden}
+.fone video{position:absolute;inset:5px;width:calc(100% - 10px);height:calc(100% - 10px);object-fit:cover;object-position:top;background:#1f0311;pointer-events:none;border-radius:.9rem;backface-visibility:hidden}
 .ficha{position:absolute;background:var(--rosa);font-weight:600;padding:.4rem .8rem;border-radius:.6rem;box-shadow:0 12px 18px -8px #42072566;will-change:transform}
 .f1{left:0;top:16%}.f2{right:0;top:28%}.f3{left:0;top:60%}.f4{right:0;top:72%}
 .f2,.f3{background:var(--vivo)}
@@ -76,6 +76,6 @@ nav a[aria-current]{background:var(--vinho);color:var(--branco)}
 /* celular baixo */
 @media(max-height:660px){
   .leque .fone{--fh:calc(var(--h)*.27)}
-  .leque .fone b{border-radius:.6rem}.leque .fone img{border-radius:.45rem;inset:3px;width:calc(100% - 6px);height:calc(100% - 6px)}
+  .leque .fone b{border-radius:.6rem}.leque .fone video{border-radius:.45rem;inset:3px;width:calc(100% - 6px);height:calc(100% - 6px)}
   .p-capa{gap:.8rem}.p-capa p{font-size:1.05rem}
 }

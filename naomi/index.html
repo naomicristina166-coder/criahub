@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="estilo.css?v=2">
 </head>
 <body>
 <!-- Cada parada da rolagem é uma página do catálogo -->
@@ -27,7 +27,7 @@
       <h2 id="t-cria">CriaHub, o app de quem cria conteúdo</h2>
       <p>Rotina, marcas, conteúdo e dinheiro num lugar só. Dá para começar de graça.</p>
       <div class="cena">
-        <div class="fone" data-fone><img src="./criahub.webp" alt="CriaHub aberto no celular" draggable="false"></div>
+        <div class="fone" data-fone><video src="./tela-cria.mp4" poster="./tela-cria.webp" role="img" aria-label="Página do CriaHub passando no celular" muted loop playsinline preload="none" disablepictureinpicture></video></div>
         <span class="ficha f1">Rotina</span><span class="ficha f2">Marcas</span><span class="ficha f3">Conteúdo</span><span class="ficha f4">Dinheiro</span>
       </div>
       <a class="botao" href="https://criahub.app.br/pro/?utm_source=instagram&amp;utm_medium=bio&amp;utm_campaign=catalogo-naomi">Conhecer o CriaHub</a>
@@ -39,12 +39,12 @@
         <h2 id="t-sites">Um site para o seu negócio</h2>
         <div class="escolha">
           <div class="tipos" role="group" aria-label="Tipos de site">
-            <button type="button" aria-pressed="true" data-img="./criahub.webp" data-alt="Landing page do CriaHub no celular" data-txt="Uma página só, para apresentar um serviço ou uma campanha.">Landing page</button>
-            <button type="button" aria-pressed="false" data-img="./start.webp" data-alt="Site da Agência START no celular" data-txt="Até 5 páginas: quem é a empresa, o que faz e como falar com você.">Site institucional</button>
-            <button type="button" aria-pressed="false" data-img="./catalogo.webp" data-alt="Exemplo de catálogo digital no celular, com loja fictícia" data-txt="Produtos com foto e preço. O cliente escolhe e pede pelo WhatsApp.">Catálogo digital</button>
-            <p class="tipo-texto" aria-live="polite">Uma página só, para apresentar um serviço ou uma campanha.</p>
+            <button type="button" aria-pressed="true" data-tela="./tela-start" data-alt="Site da Agência START passando no celular" data-txt="Até 5 páginas: quem é a empresa, o que faz e como falar com você.">Site institucional</button>
+            <button type="button" aria-pressed="false" data-tela="./tela-cria" data-alt="Landing page do CriaHub passando no celular" data-txt="Uma página só, para apresentar um serviço ou uma campanha.">Landing page</button>
+            <button type="button" aria-pressed="false" data-tela="./tela-catalogo" data-alt="Exemplo de catálogo digital no celular, com loja fictícia" data-txt="Produtos com foto e preço. O cliente escolhe e pede pelo WhatsApp.">Catálogo digital</button>
+            <p class="tipo-texto" aria-live="polite">Até 5 páginas: quem é a empresa, o que faz e como falar com você.</p>
           </div>
-          <div class="cena"><div class="fone" data-fone id="fone-site"><img src="./criahub.webp" alt="Landing page do CriaHub no celular" draggable="false"></div></div>
+          <div class="cena"><div class="fone" data-fone id="fone-site"><video src="./tela-start.mp4" poster="./tela-start.webp" role="img" aria-label="Site da Agência START passando no celular" muted loop playsinline preload="none" disablepictureinpicture></video></div></div>
         </div>
         <a class="botao" href="https://agenciastartt.com.br/?utm_source=instagram&amp;utm_medium=bio&amp;utm_campaign=catalogo-naomi#sites">Contratar pelo site da START</a>
         <p class="nota">Em parceria com a Agência START</p>
@@ -52,14 +52,13 @@
       <div class="pagina verso v-cria" aria-hidden="true"><img src="./criahub-logo.svg" alt=""><p>Quem cria, se organiza.</p></div>
     </div>
 
-    <!-- FOLHA 1: CAPA. -->
     <div class="folha" data-folha="0">
       <section class="pagina p-capa" data-pagina="0">
         <h1 aria-label="Naomi Cristina"><span class="nome" aria-hidden="true">Naomi<br>Cristina</span></h1>
         <div class="cena leque" aria-hidden="true">
-          <div class="fone" data-fone data-x="-27" data-r="-9" data-z="-8"><img src="./catalogo.webp" alt="" draggable="false"></div>
-          <div class="fone" data-fone data-x="27" data-r="9" data-z="-8"><img src="./start.webp" alt="" draggable="false"></div>
-          <div class="fone" data-fone data-x="0" data-r="0" data-z="26"><img src="./criahub.webp" alt="" draggable="false"></div>
+          <div class="fone" data-fone data-x="-27" data-r="-9" data-z="-8"><video src="./tela-catalogo.mp4" poster="./tela-catalogo.webp" aria-hidden="true" muted loop playsinline preload="none" disablepictureinpicture></video></div>
+          <div class="fone" data-fone data-x="27" data-r="9" data-z="-8"><video src="./tela-cria.mp4" poster="./tela-cria.webp" aria-hidden="true" muted loop playsinline preload="none" disablepictureinpicture></video></div>
+          <div class="fone" data-fone data-x="0" data-r="0" data-z="26"><video src="./tela-start.mp4" poster="./tela-start.webp" aria-hidden="true" muted loop playsinline preload="none" disablepictureinpicture></video></div>
         </div>
         <p>CEO do CriaHub. Faço sites para empresas e aplicativos para quem cria.</p>
         <a class="botao" href="#sites">Abrir o catálogo</a>
@@ -75,6 +74,6 @@
   <a href="https://ig.me/m/naomicristinna_">Direct</a>
 </nav>
 <noscript><style>.folha[data-folha]{position:static}.livro{height:auto!important}</style></noscript>
-<script src="catalogo.js"></script>
+<script src="catalogo.js?v=2"></script>
 </body>
 </html>
